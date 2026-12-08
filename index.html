@@ -83,31 +83,26 @@
             background: #374151;
         }
 
-        /* Fix na menu grup – wygląd jak w oryginale + zawsze wyśrodkowany modal */
-        .wk-filter-card,
-        .wk-field-groups,
-        .wk-group-picker {
-            overflow: visible !important;
-        }
-
+        /* Fix na menu grup – zawsze na wierzchu, u góry aktualnego ekranu */
         .wk-group-menu:not([hidden]) {
             display: flex !important;
             flex-direction: column !important;
             gap: 12px !important;
             position: fixed !important;
-            top: 50% !important;
+            top: 16px !important;
             left: 50% !important;
-            transform: translate(-50%, -50%) !important;
+            transform: translateX(-50%) !important;
             width: min(94vw, 560px) !important;
-            max-height: 82vh !important;
+            max-height: calc(100vh - 32px) !important;
             overflow-y: auto !important;
-            z-index: 99999 !important;
+            z-index: 2147483647 !important;
             background: #0f172a !important;
             color: #f8fafc !important;
             border: 1px solid #334155 !important;
             padding: 16px !important;
             border-radius: 12px !important;
-            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.75) !important;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.8) !important;
+            margin: 0 !important;
         }
 
         .wk-group-menu-head {
@@ -128,6 +123,11 @@
             color: #94a3b8 !important;
         }
 
+        .wk-group-actions {
+            display: flex !important;
+            gap: 8px !important;
+        }
+
         .wk-group-close,
         .wk-group-actions button {
             background: #4ade80 !important;
@@ -141,7 +141,7 @@
 
         .wk-group-options {
             display: grid !important;
-            grid-template-columns: repeat(auto-fill, minmax(74px, 1fr)) !important;
+            grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)) !important;
             gap: 8px !important;
         }
 
@@ -156,13 +156,14 @@
             color: #f8fafc !important;
             font-weight: 600 !important;
             cursor: pointer !important;
+            user-select: none;
         }
 
         .my-menu-backdrop {
-            position: fixed;
-            inset: 0;
-            background: rgba(0, 0, 0, 0.65);
-            z-index: 99998;
+            position: fixed !important;
+            inset: 0 !important;
+            background: rgba(0, 0, 0, 0.65) !important;
+            z-index: 2147483646 !important;
             display: none;
         }
     </style>
@@ -480,7 +481,6 @@
                 { mode: "nies", selectId: "faculty-select-n", pickerId: "group-filter-nies", calId: "calendar-kierunek-n" }
             ];
 
-            // Stan grup dla każdego trybu
             const state = {
                 stac: { available: [], selected: null },
                 nies: { available: [], selected: null }
@@ -526,7 +526,6 @@
                 }
             }
 
-            // Sortowanie grup w kolejności jak na WIEiK: W, C, L, Lk, P, S, Lek
             function sortGroups(arr) {
                 const order = { W: 1, C: 2, L: 3, Lk: 4, P: 5, S: 6, Lek: 7, K: 8 };
                 return arr.sort((a, b) => {
@@ -539,7 +538,17 @@
                 });
             }
 
-            // Wyciąga listę grup z kafelków w kalendarzu
+            function updateTriggerLabel(m) {
+                const triggerVal = m.triggerVal;
+                if (!triggerVal) return;
+                const available = state[m.mode].available;
+                const selected = state[m.mode].selected || new Set(available);
+
+                if (selected.size === 0) triggerVal.textContent = "Nie wybrano grup";
+                else if (selected.size === available.length) triggerVal.textContent = "Wszystkie grupy";
+                else triggerVal.textContent = `Wybrano: ${selected.size} (${Array.from(selected).slice(0, 3).join(", ")}${selected.size > 3 ? "..." : ""})`;
+            }
+
             function scanGroupsFromCalendar(m) {
                 const cal = document.getElementById(m.calId);
                 if (!cal) return;
@@ -565,7 +574,7 @@
                     if (Array.isArray(savedList)) {
                         state[m.mode].selected = new Set(savedList.filter(g => found.has(g)));
                     } else {
-                        state[m.mode].selected = new Set(sorted); // Domyślnie wszystkie zaznaczone
+                        state[m.mode].selected = new Set(sorted);
                     }
                     renderGroupMenu(m);
                 }
@@ -573,23 +582,13 @@
                 filterCalendarEvents(m);
             }
 
-            // Buduje checkboxy w okienku wyboru grup
             function renderGroupMenu(m) {
-                const picker = document.getElementById(m.pickerId);
-                if (!picker) return;
+                updateTriggerLabel(m);
+                const optionsEl = m.optionsEl;
+                if (!optionsEl) return;
 
-                const optionsEl = picker.querySelector(".wk-group-options");
-                const triggerVal = picker.querySelector(".wk-group-trigger-value");
                 const available = state[m.mode].available;
                 const selected = state[m.mode].selected || new Set(available);
-
-                if (triggerVal) {
-                    if (selected.size === 0) triggerVal.textContent = "Nie wybrano grup";
-                    else if (selected.size === available.length) triggerVal.textContent = "Wszystkie grupy";
-                    else triggerVal.textContent = `Wybrano: ${selected.size} (${Array.from(selected).slice(0, 3).join(", ")}${selected.size > 3 ? "..." : ""})`;
-                }
-
-                if (!optionsEl) return;
                 optionsEl.innerHTML = "";
 
                 available.forEach(group => {
@@ -602,7 +601,7 @@
                     cb.addEventListener("change", () => {
                         if (cb.checked) selected.add(group);
                         else selected.delete(group);
-                        renderGroupMenu(m);
+                        updateTriggerLabel(m);
                         filterCalendarEvents(m);
                         savePrefs();
                     });
@@ -612,7 +611,6 @@
                 });
             }
 
-            // Pokazuje/ukrywa kafelki zajęć w kalendarzu
             function filterCalendarEvents(m) {
                 const cal = document.getElementById(m.calId);
                 if (!cal || state[m.mode].selected === null) return;
@@ -622,12 +620,7 @@
 
                 cal.querySelectorAll(".fc-event").forEach(ev => {
                     const matches = ev.innerText.match(GROUP_REGEX);
-                    if (!matches) {
-                        // Zajęcia bez oznaczenia grupy zostawiamy widoczne
-                        ev.style.display = "";
-                        return;
-                    }
-                    if (selected.size === available.length) {
+                    if (!matches || selected.size === available.length) {
                         ev.style.display = "";
                         return;
                     }
@@ -636,15 +629,16 @@
                 });
             }
 
-            // Nasza niezawodna obsługa otwierania/zamykania okienka grup
             function initCustomGroupModals() {
                 const backdrop = document.createElement("div");
                 backdrop.className = "my-menu-backdrop";
                 document.body.appendChild(backdrop);
 
                 function closeAll() {
-                    document.querySelectorAll(".wk-group-menu").forEach(menu => menu.hidden = true);
-                    document.querySelectorAll(".wk-group-trigger").forEach(t => t.setAttribute("aria-expanded", "false"));
+                    modes.forEach(m => {
+                        if (m.menu) m.menu.hidden = true;
+                        if (m.trigger) m.trigger.setAttribute("aria-expanded", "false");
+                    });
                     backdrop.style.display = "none";
                 }
 
@@ -657,24 +651,37 @@
 
                     const trigger = picker.querySelector(".wk-group-trigger");
                     const menu = picker.querySelector(".wk-group-menu");
-                    const closeBtn = picker.querySelector(".wk-group-close");
-                    const btnAll = picker.querySelector('[data-action="all"]');
-                    const btnNone = picker.querySelector('[data-action="none"]');
+                    if (!trigger || !menu) return;
 
-                    if (trigger && menu) {
-                        trigger.addEventListener("click", (e) => {
-                            e.preventDefault();
-                            e.stopImmediatePropagation();
-                            scanGroupsFromCalendar(m);
-                            const isOpen = !menu.hidden;
-                            closeAll();
-                            if (!isOpen) {
-                                menu.hidden = false;
-                                trigger.setAttribute("aria-expanded", "true");
-                                backdrop.style.display = "block";
-                            }
-                        }, true);
-                    }
+                    // Przenosimy okienko bezpośrednio do <body> (ponad tło i poza warstwy CSS WIEiK)
+                    document.body.appendChild(menu);
+
+                    m.trigger = trigger;
+                    m.triggerVal = picker.querySelector(".wk-group-trigger-value");
+                    m.menu = menu;
+                    m.optionsEl = menu.querySelector(".wk-group-options");
+
+                    // Blokujemy zamykanie okienka przez oryginalny skrypt WIEiK podczas klikania w środku
+                    ["click", "mousedown", "pointerdown"].forEach(evt => {
+                        menu.addEventListener(evt, e => e.stopPropagation());
+                    });
+
+                    const closeBtn = menu.querySelector(".wk-group-close");
+                    const btnAll = menu.querySelector('[data-action="all"]');
+                    const btnNone = menu.querySelector('[data-action="none"]');
+
+                    trigger.addEventListener("click", (e) => {
+                        e.preventDefault();
+                        e.stopImmediatePropagation();
+                        scanGroupsFromCalendar(m);
+                        const isOpen = !menu.hidden;
+                        closeAll();
+                        if (!isOpen) {
+                            menu.hidden = false;
+                            trigger.setAttribute("aria-expanded", "true");
+                            backdrop.style.display = "block";
+                        }
+                    }, true);
 
                     if (closeBtn) {
                         closeBtn.addEventListener("click", (e) => {
@@ -706,7 +713,6 @@
                         }, true);
                     }
 
-                    // Obserwuj kalendarz – przy każdej zmianie tygodnia lub kierunku odśwież grupy i filtr
                     const cal = document.getElementById(m.calId);
                     if (cal) {
                         const obs = new MutationObserver(() => scanGroupsFromCalendar(m));
