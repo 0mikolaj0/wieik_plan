@@ -170,6 +170,10 @@
             z-index: 2147483646 !important;
             display: none;
         }
+
+        .wk-filtered-out {
+            display: none !important;
+        }
     </style>
 </head>
 
@@ -441,13 +445,12 @@
         </div>
     </div>
 
-    <!-- 1. NATYCHMIASTOWY CACHE API + WSTĘPNY WYBÓR ZAPISANEGO KIERUNKU (PRZED STARTEM plan-page.js) -->
+    <!-- 1. BEZPIECZNY CACHE API + WSTĘPNY WYBÓR ZAPISANEGO KIERUNKU -->
     <script>
         window.WK_API_URL = "/api/wk_plan_api";
         window.WK_APP_CONFIG = { csrf: "", user: "" };
         window.__WK_API_PAYLOADS = [];
 
-        // Natychmiastowe ustawienie zapisanego kierunku zanim plan-page.js wyśle zapytanie
         (function () {
             try {
                 const prefs = JSON.parse(localStorage.getItem("wieik_plus_prefs_v2") || "{}");
@@ -464,10 +467,11 @@
             } catch (e) { }
         })();
 
-        // Przechwytywanie zapytań do API: błyskawiczny odczyt z Cache API + zbieranie wszystkich grup z semestru
         (function () {
             const origFetch = window.fetch.bind(window);
-            const CACHE_NAME = "wieik-api-cache-v1";
+            const CACHE_NAME = "wieik-api-cache-v2";
+            const REVALIDATE_MS = 5 * 60 * 1000;
+            const lastFetched = new Map();
 
             function recordPayload(url, text) {
                 if (!text) return;
@@ -475,6 +479,18 @@
                 if (idx >= 0) window.__WK_API_PAYLOADS[idx].text = text;
                 else window.__WK_API_PAYLOADS.push({ url, text });
                 window.dispatchEvent(new CustomEvent("wk-api-data", { detail: { url, text } }));
+            }
+
+            async function fetchWithRetry(input, init, retries = 2) {
+                for (let attempt = 0; attempt <= retries; attempt++) {
+                    try {
+                        const res = await origFetch(input, init);
+                        if (res.ok || attempt === retries) return res;
+                    } catch (err) {
+                        if (attempt === retries) throw err;
+                    }
+                    await new Promise(r => setTimeout(r, 350));
+                }
             }
 
             window.fetch = async function (input, init) {
@@ -485,40 +501,62 @@
                     return origFetch(input, init);
                 }
 
+                const makeResponse = (text, status, contentType) =>
+                    new Response(text, {
+                        status: status || 200,
+                        headers: { "Content-Type": contentType || "application/json; charset=utf-8" }
+                    });
+
                 if ("caches" in window) {
                     try {
                         const cache = await caches.open(CACHE_NAME);
                         const cached = await cache.match(url);
 
                         if (cached) {
-                            cached.clone().text().then(t => recordPayload(url, t)).catch(() => { });
-                            // Ciche odświeżenie cache w tle
-                            origFetch(input, init).then(async fresh => {
-                                if (fresh && fresh.ok) {
-                                    await cache.put(url, fresh.clone());
-                                    fresh.text().then(t => recordPayload(url, t)).catch(() => { });
+                            const cachedText = await cached.text();
+                            if (cachedText && cachedText.trim().length > 2) {
+                                const ct = cached.headers.get("content-type");
+                                recordPayload(url, cachedText);
+
+                                const now = Date.now();
+                                if (now - (lastFetched.get(url) || 0) > REVALIDATE_MS) {
+                                    lastFetched.set(url, now);
+                                    fetchWithRetry(input, init, 1).then(async fresh => {
+                                        if (fresh && fresh.ok) {
+                                            const freshText = await fresh.text();
+                                            if (freshText && freshText.trim().length > 2) {
+                                                const freshCt = fresh.headers.get("content-type");
+                                                await cache.put(url, makeResponse(freshText, fresh.status, freshCt));
+                                                recordPayload(url, freshText);
+                                            }
+                                        }
+                                    }).catch(() => { });
                                 }
-                            }).catch(() => { });
-                            return cached;
+
+                                return makeResponse(cachedText, cached.status, ct);
+                            }
                         }
 
-                        const netRes = await origFetch(input, init);
-                        if (netRes && netRes.ok) {
-                            cache.put(url, netRes.clone()).catch(() => { });
-                            netRes.clone().text().then(t => recordPayload(url, t)).catch(() => { });
+                        const netRes = await fetchWithRetry(input, init, 2);
+                        const text = await netRes.text();
+                        const ct = netRes.headers.get("content-type");
+
+                        if (netRes.ok && text && text.trim().length > 2) {
+                            lastFetched.set(url, Date.now());
+                            cache.put(url, makeResponse(text, netRes.status, ct)).catch(() => { });
+                            recordPayload(url, text);
                         }
-                        return netRes;
+                        return makeResponse(text, netRes.status, ct);
                     } catch (e) { }
                 }
 
-                const res = await origFetch(input, init);
-                if (res && res.ok) {
-                    res.clone().text().then(t => recordPayload(url, t)).catch(() => { });
-                }
-                return res;
+                const res = await fetchWithRetry(input, init, 2);
+                const text = await res.text();
+                const ct = res.headers.get("content-type");
+                if (res.ok && text && text.trim().length > 2) recordPayload(url, text);
+                return makeResponse(text, res.status, ct);
             };
 
-            // Zapasowy nasłuch XHR (gdyby jakiś moduł używał XMLHttpRequest)
             const origOpen = XMLHttpRequest.prototype.open;
             XMLHttpRequest.prototype.open = function (method, url) {
                 this._wkUrl = url;
@@ -561,8 +599,6 @@
             const SUPABASE_URL = "https://sefrzpcycdmizivugalr.supabase.co";
             const SUPABASE_ANON_KEY = "sb_publishable_SQxhnMyCd6hvc9MgY_ePNA_1EvDMf18";
             const STORAGE_KEY = "wieik_plus_prefs_v2";
-
-            // W zawsze wielkie (nie łapie przyimka "w"), reszta grup niezależnie od wielkości liter (np. p5 -> P5)
             const GROUP_REGEX = /\b(W|[Ll][Ee][Kk]\d+|[Ll][Kk]\d+|[Cc]\d+|[Ll]\d+|[Pp]\d+|[Ss]\d+|[Kk]\d+)\b/g;
 
             let sb = null;
@@ -578,6 +614,9 @@
                 stac: { faculty: null, available: new Set(), selected: null },
                 nies: { faculty: null, available: new Set(), selected: null }
             };
+
+            const pendingRaf = {};
+            const observers = {};
 
             function getSb() {
                 if (!sb && window.supabase) {
@@ -598,6 +637,18 @@
                 if (!text) return [];
                 const matches = text.match(GROUP_REGEX);
                 return matches ? matches.map(normalizeGroup) : [];
+            }
+
+            // Zawsze czyta bieżący tekst kafelka (działa też dla ukrytych elementów, nigdy nie trzyma danych ze starego tygodnia)
+            function getEventText(ev) {
+                const walker = document.createTreeWalker(ev, NodeFilter.SHOW_TEXT);
+                const parts = [];
+                let node;
+                while ((node = walker.nextNode())) {
+                    const val = node.nodeValue.trim();
+                    if (val) parts.push(val);
+                }
+                return parts.join(" ");
             }
 
             function setStatus(msg) {
@@ -653,7 +704,6 @@
                 });
             }
 
-            // Wyciąga WSZYSTKIE grupy kierunku z całego semestru prosto z JSON-a API
             function scanApiPayloadsForFaculty(facultyCode, foundSet) {
                 if (!facultyCode || !window.__WK_API_PAYLOADS) return;
 
@@ -723,12 +773,113 @@
                 }
             }
 
+            function relayoutTimeGridColumns(cal, isAllSelected) {
+                if (!cal || cal.offsetParent === null) return;
+
+                let needsResizeRestore = false;
+
+                cal.querySelectorAll(".fc-timegrid-col-events").forEach(col => {
+                    const harnesses = Array.from(col.querySelectorAll(":scope > .fc-timegrid-event-harness"));
+                    if (harnesses.length === 0) return;
+
+                    if (isAllSelected) {
+                        harnesses.forEach(h => {
+                            if (h.dataset.wkRelayout === "1") {
+                                delete h.dataset.wkRelayout;
+                                needsResizeRestore = true;
+                            }
+                        });
+                        return;
+                    }
+
+                    const items = [];
+                    harnesses.forEach(h => {
+                        if (h.classList.contains("wk-filtered-out")) return;
+                        const top = h.offsetTop;
+                        const height = h.offsetHeight;
+                        if (height <= 0) return;
+                        items.push({ el: h, top, bottom: top + height });
+                    });
+
+                    if (items.length === 0) return;
+
+                    items.sort((a, b) => (a.top - b.top) || (b.bottom - a.bottom));
+
+                    const clusters = [];
+                    let currentCluster = [];
+                    let clusterEnd = -Infinity;
+
+                    items.forEach(item => {
+                        if (currentCluster.length === 0 || item.top < clusterEnd - 2) {
+                            currentCluster.push(item);
+                            clusterEnd = Math.max(clusterEnd, item.bottom);
+                        } else {
+                            clusters.push(currentCluster);
+                            currentCluster = [item];
+                            clusterEnd = item.bottom;
+                        }
+                    });
+                    if (currentCluster.length > 0) clusters.push(currentCluster);
+
+                    clusters.forEach(cluster => {
+                        const laneEnds = [];
+                        cluster.forEach(item => {
+                            let lane = laneEnds.findIndex(end => end <= item.top + 2);
+                            if (lane === -1) {
+                                lane = laneEnds.length;
+                                laneEnds.push(item.bottom);
+                            } else {
+                                laneEnds[lane] = item.bottom;
+                            }
+                            item.lane = lane;
+                        });
+
+                        const totalLanes = laneEnds.length;
+                        cluster.forEach(item => {
+                            const leftPct = (item.lane / totalLanes) * 100;
+                            const rightPct = ((totalLanes - item.lane - 1) / totalLanes) * 100;
+                            item.el.style.left = leftPct + "%";
+                            item.el.style.right = rightPct + "%";
+                            item.el.style.zIndex = String(item.lane + 1);
+                            item.el.dataset.wkRelayout = "1";
+                        });
+                    });
+                });
+
+                if (needsResizeRestore) {
+                    window.dispatchEvent(new Event("resize"));
+                }
+            }
+
+            function filterCalendarEvents(m) {
+                const cal = document.getElementById(m.calId);
+                if (!cal || state[m.mode].selected === null) return;
+
+                const selected = state[m.mode].selected;
+                const available = state[m.mode].available;
+                const isAllSelected = available.size > 0 && selected.size >= available.size;
+
+                cal.querySelectorAll(".fc-event").forEach(ev => {
+                    const wrapper = ev.closest(".fc-timegrid-event-harness, .fc-daygrid-event-harness") || ev;
+                    const matches = extractGroupsFromText(getEventText(ev));
+
+                    if (matches.length === 0 || isAllSelected) {
+                        wrapper.classList.remove("wk-filtered-out");
+                        return;
+                    }
+
+                    const visible = matches.some(g => selected.has(g));
+                    wrapper.classList.toggle("wk-filtered-out", !visible);
+                });
+
+                relayoutTimeGridColumns(cal, isAllSelected);
+            }
+
             function scanGroups(m) {
                 const sel = document.getElementById(m.selectId);
                 const faculty = sel ? sel.value : null;
                 if (!faculty) return;
 
-                // Jeśli zmienił się kierunek, resetujemy zbiór grup
                 if (state[m.mode].faculty !== faculty) {
                     state[m.mode].faculty = faculty;
                     state[m.mode].available = new Set();
@@ -737,10 +888,8 @@
 
                 const beforeSize = state[m.mode].available.size;
 
-                // 1. Skanuj cały JSON semestru z API (łapie P5 nawet jeśli w tym tygodniu jej nie ma)
                 scanApiPayloadsForFaculty(faculty, state[m.mode].available);
 
-                // 2. Skanuj widoczne kafelki w kalendarzu
                 const cal = document.getElementById(m.calId);
                 if (cal) {
                     cal.querySelectorAll(".fc-event").forEach(ev => {
@@ -760,7 +909,6 @@
                     }
                     renderGroupMenu(m);
                 } else if (state[m.mode].available.size !== beforeSize) {
-                    // Jeśli w tle doszły nowe grupy, a wcześniej wszystko było zaznaczone, zaznacz je również
                     if (!Array.isArray(savedList) && state[m.mode].selected) {
                         state[m.mode].available.forEach(g => state[m.mode].selected.add(g));
                     }
@@ -768,6 +916,24 @@
                 }
 
                 filterCalendarEvents(m);
+            }
+
+            // Bezpieczne odświeżanie po zakończeniu rysowania FullCalendar (bez pętli MutationObserver)
+            function scheduleSync(m) {
+                if (pendingRaf[m.mode]) cancelAnimationFrame(pendingRaf[m.mode]);
+                pendingRaf[m.mode] = requestAnimationFrame(() => {
+                    pendingRaf[m.mode] = null;
+                    const obs = observers[m.mode];
+                    if (obs) obs.disconnect();
+                    try {
+                        scanGroups(m);
+                    } finally {
+                        const cal = document.getElementById(m.calId);
+                        if (obs && cal) {
+                            obs.observe(cal, { childList: true, subtree: true, characterData: true });
+                        }
+                    }
+                });
             }
 
             function renderGroupMenu(m) {
@@ -790,138 +956,13 @@
                         if (cb.checked) selected.add(group);
                         else selected.delete(group);
                         updateTriggerLabel(m);
-                        filterCalendarEvents(m);
+                        scheduleSync(m);
                         savePrefs();
                     });
 
                     label.append(cb, document.createTextNode(" " + group));
                     optionsEl.appendChild(label);
                 });
-            }
-
-            function getEventText(ev) {
-                if (!ev.dataset.wkText) {
-                    const txt = (ev.innerText || "").trim();
-                    if (txt) {
-                        ev.dataset.wkText = txt;
-                    } else {
-                        const walker = document.createTreeWalker(ev, NodeFilter.SHOW_TEXT);
-                        const parts = [];
-                        let node;
-                        while ((node = walker.nextNode())) parts.push(node.nodeValue);
-                        ev.dataset.wkText = parts.join(" ");
-                    }
-                }
-                return ev.dataset.wkText;
-            }
-
-            function relayoutTimeGridColumns(cal, isAllSelected) {
-                if (!cal || cal.offsetParent === null) return;
-
-                cal.querySelectorAll(".fc-timegrid-col-events").forEach(col => {
-                    const harnesses = Array.from(col.querySelectorAll(":scope > .fc-timegrid-event-harness"));
-                    if (harnesses.length === 0) return;
-
-                    // Zapamiętaj oryginalne pozycje z FullCalendar (raz dla każdego bloczka)
-                    harnesses.forEach(h => {
-                        if (!("origLeft" in h.dataset)) {
-                            h.dataset.origLeft = h.style.left || "";
-                            h.dataset.origRight = h.style.right || "";
-                            h.dataset.origZ = h.style.zIndex || "";
-                        }
-                    });
-
-                    // Gdy zaznaczone są wszystkie grupy – przywróć oryginalny układ FullCalendar
-                    if (isAllSelected) {
-                        harnesses.forEach(h => {
-                            h.style.left = h.dataset.origLeft;
-                            h.style.right = h.dataset.origRight;
-                            h.style.zIndex = h.dataset.origZ;
-                        });
-                        return;
-                    }
-
-                    // Zbierz tylko widoczne bloczki i ich pozycje pionowe
-                    const items = [];
-                    harnesses.forEach(h => {
-                        if (h.style.display === "none") return;
-                        const top = h.offsetTop;
-                        const height = h.offsetHeight;
-                        if (height <= 0) return;
-                        items.push({ el: h, top, bottom: top + height });
-                    });
-
-                    if (items.length === 0) return;
-
-                    items.sort((a, b) => (a.top - b.top) || (b.bottom - a.bottom));
-
-                    // Pogrupuj bloczki, które realnie nachodzą na siebie czasowo (2px tolerancji dla zajęć stykających się godziną)
-                    const clusters = [];
-                    let currentCluster = [];
-                    let clusterEnd = -Infinity;
-
-                    items.forEach(item => {
-                        if (currentCluster.length === 0 || item.top < clusterEnd - 2) {
-                            currentCluster.push(item);
-                            clusterEnd = Math.max(clusterEnd, item.bottom);
-                        } else {
-                            clusters.push(currentCluster);
-                            currentCluster = [item];
-                            clusterEnd = item.bottom;
-                        }
-                    });
-                    if (currentCluster.length > 0) clusters.push(currentCluster);
-
-                    // Rozłóż widoczne bloczki: brak kolizji = 100% szerokości, kolizja = równy podział
-                    clusters.forEach(cluster => {
-                        const laneEnds = [];
-                        cluster.forEach(item => {
-                            let lane = laneEnds.findIndex(end => end <= item.top + 2);
-                            if (lane === -1) {
-                                lane = laneEnds.length;
-                                laneEnds.push(item.bottom);
-                            } else {
-                                laneEnds[lane] = item.bottom;
-                            }
-                            item.lane = lane;
-                        });
-
-                        const totalLanes = laneEnds.length;
-                        cluster.forEach(item => {
-                            const leftPct = (item.lane / totalLanes) * 100;
-                            const rightPct = ((totalLanes - item.lane - 1) / totalLanes) * 100;
-                            item.el.style.left = leftPct + "%";
-                            item.el.style.right = rightPct + "%";
-                            item.el.style.zIndex = String(item.lane + 1);
-                        });
-                    });
-                });
-            }
-
-            function filterCalendarEvents(m) {
-                const cal = document.getElementById(m.calId);
-                if (!cal || state[m.mode].selected === null) return;
-
-                const selected = state[m.mode].selected;
-                const available = state[m.mode].available;
-                const isAllSelected = available.size > 0 && selected.size >= available.size;
-
-                cal.querySelectorAll(".fc-event").forEach(ev => {
-                    const wrapper = ev.closest(".fc-timegrid-event-harness, .fc-daygrid-event-harness") || ev;
-                    const matches = extractGroupsFromText(getEventText(ev));
-
-                    if (matches.length === 0 || isAllSelected) {
-                        wrapper.style.display = "";
-                        ev.style.display = "";
-                        return;
-                    }
-
-                    const visible = matches.some(g => selected.has(g));
-                    wrapper.style.display = visible ? "" : "none";
-                    ev.style.display = visible ? "" : "none";
-                });
-
-                relayoutTimeGridColumns(cal, isAllSelected);
             }
 
             function initCustomGroupModals() {
@@ -991,7 +1032,7 @@
                             e.stopImmediatePropagation();
                             state[m.mode].selected = new Set(state[m.mode].available);
                             renderGroupMenu(m);
-                            filterCalendarEvents(m);
+                            scheduleSync(m);
                             savePrefs();
                         }, true);
                     }
@@ -1002,15 +1043,24 @@
                             e.stopImmediatePropagation();
                             state[m.mode].selected = new Set();
                             renderGroupMenu(m);
-                            filterCalendarEvents(m);
+                            scheduleSync(m);
                             savePrefs();
                         }, true);
                     }
 
                     const cal = document.getElementById(m.calId);
                     if (cal) {
-                        const obs = new MutationObserver(() => scanGroups(m));
-                        obs.observe(cal, { childList: true, subtree: true });
+                        const obs = new MutationObserver(() => scheduleSync(m));
+                        observers[m.mode] = obs;
+                        obs.observe(cal, { childList: true, subtree: true, characterData: true });
+
+                        // Reaguj także na kliknięcia przycisków zmiany tygodnia (< > Dzisiaj)
+                        cal.addEventListener("click", (e) => {
+                            if (e.target.closest(".fc-button")) {
+                                setTimeout(() => scheduleSync(m), 80);
+                                setTimeout(() => scheduleSync(m), 350);
+                            }
+                        });
                     }
 
                     const sel = document.getElementById(m.selectId);
@@ -1018,22 +1068,21 @@
                         sel.addEventListener("change", () => {
                             state[m.mode].faculty = null;
                             setTimeout(() => {
-                                scanGroups(m);
+                                scheduleSync(m);
                                 savePrefs();
                             }, 100);
                         });
                     }
                 });
 
-                // Reaguj natychmiast jak tylko API (lub cache) zwróci JSON z zajęciami
                 window.addEventListener("wk-api-data", () => {
-                    modes.forEach(m => scanGroups(m));
+                    modes.forEach(m => scheduleSync(m));
                 });
 
                 document.querySelectorAll(".wk-schedule-mode").forEach(tab => {
                     tab.addEventListener("click", () => {
                         setTimeout(() => {
-                            modes.forEach(m => filterCalendarEvents(m));
+                            modes.forEach(m => scheduleSync(m));
                             savePrefs();
                         }, 150);
                     });
@@ -1060,7 +1109,7 @@
                 isRestoring = false;
                 modes.forEach(m => {
                     state[m.mode].faculty = null;
-                    scanGroups(m);
+                    scheduleSync(m);
                 });
             }
 
@@ -1109,12 +1158,10 @@
                 setStatus("Wylogowano (zapis lokalny)");
             }
 
-            // Start natychmiast po załadowaniu struktury strony (nie czekamy na ciężkie skrypty)
             document.addEventListener("DOMContentLoaded", () => {
                 initCustomGroupModals();
                 applyPrefs(loadLocalPrefs());
 
-                // Sprawdzenie sesji Supabase w tle
                 const checkAuth = async () => {
                     const client = getSb();
                     if (!client) return setTimeout(checkAuth, 150);
