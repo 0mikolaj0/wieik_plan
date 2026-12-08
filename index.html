@@ -68,6 +68,34 @@
         .my-auth-controls button.secondary {
             background: #374151;
         }
+
+        .wk-filter-card,
+        .wk-field-groups,
+        .wk-group-picker {
+            overflow: visible !important;
+        }
+
+        .wk-group-menu:not([hidden]) {
+            display: block !important;
+            position: fixed !important;
+            top: 50% !important;
+            left: 50% !important;
+            transform: translate(-50%, -50%) !important;
+            width: min(92vw, 420px) !important;
+            max-height: 80vh !important;
+            overflow-y: auto !important;
+            z-index: 99999 !important;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7) !important;
+            border-radius: 12px !important;
+        }
+
+        .my-menu-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.6);
+            z-index: 99998;
+            display: none;
+        }
     </style>
 </head>
 
@@ -458,8 +486,54 @@
                 setStatus("Wylogowano (zapis lokalny)");
             }
 
+            function initGroupMenuFix() {
+                const backdrop = document.createElement("div");
+                backdrop.className = "my-menu-backdrop";
+                document.body.appendChild(backdrop);
+
+                function closeAllMenus() {
+                    document.querySelectorAll(".wk-group-menu").forEach(m => m.hidden = true);
+                    document.querySelectorAll(".wk-group-trigger").forEach(t => t.setAttribute("aria-expanded", "false"));
+                    backdrop.style.display = "none";
+                }
+
+                backdrop.addEventListener("click", closeAllMenus);
+
+                document.querySelectorAll(".wk-group-picker").forEach(picker => {
+                    const trigger = picker.querySelector(".wk-group-trigger");
+                    const menu = picker.querySelector(".wk-group-menu");
+                    const closeBtn = picker.querySelector(".wk-group-close");
+                    if (!trigger || !menu) return;
+
+                    trigger.addEventListener("click", (e) => {
+                        e.preventDefault();
+                        e.stopImmediatePropagation();
+                        const isOpen = !menu.hidden;
+                        closeAllMenus();
+                        if (!isOpen) {
+                            menu.hidden = false;
+                            trigger.setAttribute("aria-expanded", "true");
+                            backdrop.style.display = "block";
+                        }
+                    }, true);
+
+                    if (closeBtn) {
+                        closeBtn.addEventListener("click", (e) => {
+                            e.preventDefault();
+                            e.stopImmediatePropagation();
+                            closeAllMenus();
+                        }, true);
+                    }
+                });
+
+                document.addEventListener("keydown", (e) => {
+                    if (e.key === "Escape") closeAllMenus();
+                });
+            }
+
             window.addEventListener("load", async () => {
                 initObservers();
+                initGroupMenuFix();
                 const { data } = await sb.auth.getUser();
                 if (data?.user) await updateAuthUI(data.user);
                 setTimeout(() => applyPrefs(loadLocalPrefs()), 500);
