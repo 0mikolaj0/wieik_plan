@@ -22,7 +22,9 @@ module.exports = async (req, res) => {
         const data = await response.text();
 
         res.setHeader('Content-Type', contentType);
-        res.setHeader('Cache-Control', 's-maxage=120, stale-while-revalidate');
+        if (req.method === 'GET') {
+            res.setHeader('Cache-Control', 'public, s-maxage=900, stale-while-revalidate=86400');
+        }
         res.status(response.status).send(data);
     } catch (err) {
         res.status(500).json({ error: 'Błąd połączenia z API WIEiK PK' });

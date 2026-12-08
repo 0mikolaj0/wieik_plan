@@ -6,6 +6,9 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>Plany WIEiK PK</title>
 
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+    <link rel="preconnect" href="https://plany.wieik.pk.edu.pl" crossorigin>
+
     <!-- Oryginalne style WIEiK + FullCalendar -->
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/main.min.css">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fullcalendar/list@5.11.3/main.min.css">
@@ -17,6 +20,7 @@
             font-family: system-ui, -apple-system, sans-serif;
         }
 
+        /* Ukrycie niepotrzebnych zakładek (zostają w DOM dla plan-page.js) */
         body#kiwiki .wk-main-tabs,
         body#kiwiki .wk-schedule-mode[data-mode="pod"],
         body#kiwiki .wk-schedule-mode[data-mode="erasmus"],
@@ -83,7 +87,7 @@
             background: #374151;
         }
 
-        /* Fix na menu grup – zawsze na wierzchu, u góry aktualnego ekranu */
+        /* Fix na menu grup – zawsze na wierzchu, u góry ekranu */
         .wk-group-menu:not([hidden]) {
             display: flex !important;
             flex-direction: column !important;
@@ -203,8 +207,7 @@
                     </a>
                 </div>
 
-                <!-- Ukryte główne zakładki (wymagane przez plan-page.js) -->
-                <nav class="wk-main-tabs tab-container my-hidden" role="tablist">
+                <nav class="wk-main-tabs tab-container" role="tablist">
                     <div class="wk-main-tab tab active is-active" data-panel="schedule" role="tab" tabindex="0"
                         aria-selected="true">Harmonogram</div>
                     <div class="wk-main-tab tab" data-panel="instructors" role="tab" tabindex="0" aria-selected="false">
@@ -221,11 +224,11 @@
                             aria-selected="true">Stacjonarne</div>
                         <div class="wk-schedule-mode sub-tab" data-mode="nies" role="tab" tabindex="0"
                             aria-selected="false">Niestacjonarne</div>
-                        <div class="wk-schedule-mode sub-tab my-hidden" data-mode="pod" role="tab" tabindex="0"
+                        <div class="wk-schedule-mode sub-tab" data-mode="pod" role="tab" tabindex="0"
                             aria-selected="false">Podyplomowe</div>
-                        <div class="wk-schedule-mode sub-tab my-hidden" data-mode="erasmus" role="tab" tabindex="0"
+                        <div class="wk-schedule-mode sub-tab" data-mode="erasmus" role="tab" tabindex="0"
                             aria-selected="false">Erasmus</div>
-                        <div class="wk-schedule-mode sub-tab my-hidden" data-mode="kons" role="tab" tabindex="0"
+                        <div class="wk-schedule-mode sub-tab" data-mode="kons" role="tab" tabindex="0"
                             aria-selected="false">Konsultacje</div>
                     </div>
 
@@ -355,7 +358,7 @@
                     </div>
 
                     <!-- UKRYTE PANELE WYMAGANE PRZEZ plan-page.js -->
-                    <div id="wk-schedule-pod" class="wk-schedule-panel my-hidden" data-mode="pod" hidden>
+                    <div id="wk-schedule-pod" class="wk-schedule-panel" data-mode="pod" hidden>
                         <select id="faculty-select-p">
                             <option value="pBIKIKSP" selected>pBIKIKSP</option>
                         </select>
@@ -374,18 +377,18 @@
                         </div>
                     </div>
 
-                    <div id="wk-schedule-erasmus" class="wk-schedule-panel my-hidden" data-mode="erasmus" hidden>
+                    <div id="wk-schedule-erasmus" class="wk-schedule-panel" data-mode="erasmus" hidden>
                         <input type="hidden" id="faculty-select-e" value="Erasmus">
                         <div id="calendar-kierunek-e" class="wk-calendar"></div>
                     </div>
 
-                    <div id="wk-schedule-kons" class="wk-schedule-panel my-hidden" data-mode="kons" hidden>
+                    <div id="wk-schedule-kons" class="wk-schedule-panel" data-mode="kons" hidden>
                         <input type="hidden" id="faculty-select-k" value="Konsultacje">
                         <div id="calendar-konsultacje" class="wk-calendar"></div>
                     </div>
                 </section>
 
-                <section id="wk-panel-instructors" class="wk-main-panel my-hidden" data-panel="instructors" hidden>
+                <section id="wk-panel-instructors" class="wk-main-panel" data-panel="instructors" hidden>
                     <select id="instructor-select">
                         <option value="Wszystkie">Wszyscy</option>
                     </select>
@@ -413,14 +416,14 @@
                     </section>
                 </section>
 
-                <section id="wk-panel-rooms" class="wk-main-panel my-hidden" data-panel="rooms" hidden>
+                <section id="wk-panel-rooms" class="wk-main-panel" data-panel="rooms" hidden>
                     <select id="room-select">
                         <option value="Wszystkie">Wszystkie</option>
                     </select>
                     <div id="calendar-sala" class="wk-calendar"></div>
                 </section>
 
-                <section id="wk-panel-info" class="wk-main-panel my-hidden" data-panel="info" hidden></section>
+                <section id="wk-panel-info" class="wk-main-panel" data-panel="info" hidden></section>
 
                 <div id="export-bar" class="wk-export-bar">
                     <div>
@@ -438,13 +441,102 @@
         </div>
     </div>
 
-    <!-- PRZEKIEROWANIE API NA NASZ PROXY VERCEL -->
+    <!-- 1. NATYCHMIASTOWY CACHE API + WSTĘPNY WYBÓR ZAPISANEGO KIERUNKU (PRZED STARTEM plan-page.js) -->
     <script>
         window.WK_API_URL = "/api/wk_plan_api";
         window.WK_APP_CONFIG = { csrf: "", user: "" };
+        window.__WK_API_PAYLOADS = [];
+
+        // Natychmiastowe ustawienie zapisanego kierunku zanim plan-page.js wyśle zapytanie
+        (function () {
+            try {
+                const prefs = JSON.parse(localStorage.getItem("wieik_plus_prefs_v2") || "{}");
+                if (prefs.faculties) {
+                    if (prefs.faculties.stac) {
+                        const s1 = document.getElementById("faculty-select");
+                        if (s1 && s1.querySelector(`option[value="${prefs.faculties.stac}"]`)) s1.value = prefs.faculties.stac;
+                    }
+                    if (prefs.faculties.nies) {
+                        const s2 = document.getElementById("faculty-select-n");
+                        if (s2 && s2.querySelector(`option[value="${prefs.faculties.nies}"]`)) s2.value = prefs.faculties.nies;
+                    }
+                }
+            } catch (e) { }
+        })();
+
+        // Przechwytywanie zapytań do API: błyskawiczny odczyt z Cache API + zbieranie wszystkich grup z semestru
+        (function () {
+            const origFetch = window.fetch.bind(window);
+            const CACHE_NAME = "wieik-api-cache-v1";
+
+            function recordPayload(url, text) {
+                if (!text) return;
+                const idx = window.__WK_API_PAYLOADS.findIndex(p => p.url === url);
+                if (idx >= 0) window.__WK_API_PAYLOADS[idx].text = text;
+                else window.__WK_API_PAYLOADS.push({ url, text });
+                window.dispatchEvent(new CustomEvent("wk-api-data", { detail: { url, text } }));
+            }
+
+            window.fetch = async function (input, init) {
+                const url = typeof input === "string" ? input : (input && input.url) || "";
+                const method = (init && init.method ? init.method : "GET").toUpperCase();
+
+                if (method !== "GET" || !url.includes("/api/wk_plan_api")) {
+                    return origFetch(input, init);
+                }
+
+                if ("caches" in window) {
+                    try {
+                        const cache = await caches.open(CACHE_NAME);
+                        const cached = await cache.match(url);
+
+                        if (cached) {
+                            cached.clone().text().then(t => recordPayload(url, t)).catch(() => { });
+                            // Ciche odświeżenie cache w tle
+                            origFetch(input, init).then(async fresh => {
+                                if (fresh && fresh.ok) {
+                                    await cache.put(url, fresh.clone());
+                                    fresh.text().then(t => recordPayload(url, t)).catch(() => { });
+                                }
+                            }).catch(() => { });
+                            return cached;
+                        }
+
+                        const netRes = await origFetch(input, init);
+                        if (netRes && netRes.ok) {
+                            cache.put(url, netRes.clone()).catch(() => { });
+                            netRes.clone().text().then(t => recordPayload(url, t)).catch(() => { });
+                        }
+                        return netRes;
+                    } catch (e) { }
+                }
+
+                const res = await origFetch(input, init);
+                if (res && res.ok) {
+                    res.clone().text().then(t => recordPayload(url, t)).catch(() => { });
+                }
+                return res;
+            };
+
+            // Zapasowy nasłuch XHR (gdyby jakiś moduł używał XMLHttpRequest)
+            const origOpen = XMLHttpRequest.prototype.open;
+            XMLHttpRequest.prototype.open = function (method, url) {
+                this._wkUrl = url;
+                return origOpen.apply(this, arguments);
+            };
+            const origSend = XMLHttpRequest.prototype.send;
+            XMLHttpRequest.prototype.send = function () {
+                this.addEventListener("load", function () {
+                    if (this._wkUrl && String(this._wkUrl).includes("/api/wk_plan_api") && this.responseText) {
+                        recordPayload(String(this._wkUrl), this.responseText);
+                    }
+                });
+                return origSend.apply(this, arguments);
+            };
+        })();
     </script>
 
-    <!-- ORYGINALNE SKRYPTY WIEiK -->
+    <!-- 2. WYMAGANE SKRYPTY KALENDARZA -->
     <script src="https://plany.wieik.pk.edu.pl/lib/tpl/kiwiki/js/wk-data-client.js?v=3"></script>
     <script src="https://plany.wieik.pk.edu.pl/lib/tpl/kiwiki/js/wk-collision.js?v=4"></script>
     <script src="https://plany.wieik.pk.edu.pl/lib/tpl/kiwiki/js/wk-requirements.js?v=5"></script>
@@ -452,27 +544,28 @@
     <script src="https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/locales/pl.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/rrule@2.6.4/dist/es5/rrule.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@fullcalendar/rrule@5.11.3/main.global.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
     <script src="https://unpkg.com/@popperjs/core@2"></script>
     <script src="https://unpkg.com/tippy.js@6"></script>
     <script src="https://cdn.jsdelivr.net/npm/@fullcalendar/list@5.11.3/main.global.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
     <script src="https://plany.wieik.pk.edu.pl/lib/tpl/kiwiki/js/plan-page.js?v=37"></script>
 
-    <!-- SUPABASE -->
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <!-- 3. CIĘŻKIE BIBLIOTEKI EKSPORTU I SUPABASE ŁADOWANE W TLE (NIE BLOKUJĄ PLANU) -->
+    <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js" async></script>
+    <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js" async></script>
+    <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js" async></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
 
-    <!-- LOGIKA ZAPISYWANIA GRUP, WŁASNEGO MENU I LOGOWANIA -->
+    <!-- 4. NASZA LOGIKA GRUP (CAŁY SEMESTR) I LOGOWANIA -->
     <script>
         const MySync = (() => {
             const SUPABASE_URL = "https://sefrzpcycdmizivugalr.supabase.co";
             const SUPABASE_ANON_KEY = "sb_publishable_SQxhnMyCd6hvc9MgY_ePNA_1EvDMf18";
-
-            const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
             const STORAGE_KEY = "wieik_plus_prefs_v2";
-            const GROUP_REGEX = /\b(W|C\d+|Lk\d+|L\d+|P\d+|S\d+|Lek\d+|K\d+)\b/g;
 
+            // W zawsze wielkie (nie łapie przyimka "w"), reszta grup niezależnie od wielkości liter (np. p5 -> P5)
+            const GROUP_REGEX = /\b(W|[Ll][Ee][Kk]\d+|[Ll][Kk]\d+|[Cc]\d+|[Ll]\d+|[Pp]\d+|[Ss]\d+|[Kk]\d+)\b/g;
+
+            let sb = null;
             let currentUser = null;
             let isRestoring = false;
 
@@ -482,9 +575,30 @@
             ];
 
             const state = {
-                stac: { available: [], selected: null },
-                nies: { available: [], selected: null }
+                stac: { faculty: null, available: new Set(), selected: null },
+                nies: { faculty: null, available: new Set(), selected: null }
             };
+
+            function getSb() {
+                if (!sb && window.supabase) {
+                    sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+                }
+                return sb;
+            }
+
+            function normalizeGroup(g) {
+                if (g === "W") return "W";
+                const low = g.toLowerCase();
+                if (low.startsWith("lek")) return "Lek" + low.slice(3);
+                if (low.startsWith("lk")) return "Lk" + low.slice(2);
+                return low.charAt(0).toUpperCase() + low.slice(1);
+            }
+
+            function extractGroupsFromText(text) {
+                if (!text) return [];
+                const matches = text.match(GROUP_REGEX);
+                return matches ? matches.map(normalizeGroup) : [];
+            }
 
             function setStatus(msg) {
                 const el = document.getElementById("my-save-status");
@@ -517,8 +631,9 @@
                 localStorage.setItem(STORAGE_KEY, JSON.stringify(prefs));
                 setStatus(currentUser ? "Zapisano w chmurze ✓" : "Zapisano lokalnie ✓");
 
-                if (currentUser) {
-                    await sb.from("user_prefs").upsert({
+                const client = getSb();
+                if (client && currentUser) {
+                    await client.from("user_prefs").upsert({
                         user_id: currentUser.id,
                         data: prefs,
                         updated_at: new Date().toISOString()
@@ -538,6 +653,62 @@
                 });
             }
 
+            // Wyciąga WSZYSTKIE grupy kierunku z całego semestru prosto z JSON-a API
+            function scanApiPayloadsForFaculty(facultyCode, foundSet) {
+                if (!facultyCode || !window.__WK_API_PAYLOADS) return;
+
+                function scanStrings(obj) {
+                    if (!obj) return;
+                    if (typeof obj === "string") {
+                        extractGroupsFromText(obj).forEach(g => foundSet.add(g));
+                    } else if (Array.isArray(obj)) {
+                        obj.forEach(scanStrings);
+                    } else if (typeof obj === "object") {
+                        for (const [k, v] of Object.entries(obj)) {
+                            if (/^(id|start|end|date|color|backgroundColor|borderColor|textColor|url|rrule|dtstart|until)$/i.test(k)) continue;
+                            scanStrings(v);
+                        }
+                    }
+                }
+
+                window.__WK_API_PAYLOADS.forEach(({ url, text }) => {
+                    if (!text || (text[0] !== "{" && text[0] !== "[")) return;
+                    try {
+                        const json = JSON.parse(text);
+
+                        if (url.toLowerCase().includes(facultyCode.toLowerCase())) {
+                            scanStrings(json);
+                            return;
+                        }
+
+                        if (json && typeof json === "object" && !Array.isArray(json)) {
+                            if (json[facultyCode]) {
+                                scanStrings(json[facultyCode]);
+                                return;
+                            }
+                            for (const val of Object.values(json)) {
+                                if (val && typeof val === "object" && !Array.isArray(val) && val[facultyCode]) {
+                                    scanStrings(val[facultyCode]);
+                                    return;
+                                }
+                            }
+                        }
+
+                        const list = Array.isArray(json)
+                            ? json
+                            : (Array.isArray(json.events) ? json.events : (Array.isArray(json.data) ? json.data : null));
+
+                        if (list) {
+                            list.forEach(item => {
+                                if (JSON.stringify(item).includes(facultyCode)) {
+                                    scanStrings(item);
+                                }
+                            });
+                        }
+                    } catch (e) { }
+                });
+            }
+
             function updateTriggerLabel(m) {
                 const triggerVal = m.triggerVal;
                 if (!triggerVal) return;
@@ -545,36 +716,53 @@
                 const selected = state[m.mode].selected || new Set(available);
 
                 if (selected.size === 0) triggerVal.textContent = "Nie wybrano grup";
-                else if (selected.size === available.length) triggerVal.textContent = "Wszystkie grupy";
-                else triggerVal.textContent = `Wybrano: ${selected.size} (${Array.from(selected).slice(0, 3).join(", ")}${selected.size > 3 ? "..." : ""})`;
+                else if (available.size > 0 && selected.size >= available.size) triggerVal.textContent = "Wszystkie grupy";
+                else {
+                    const list = sortGroups(Array.from(selected));
+                    triggerVal.textContent = `Wybrano: ${list.length} (${list.slice(0, 3).join(", ")}${list.length > 3 ? "..." : ""})`;
+                }
             }
 
-            function scanGroupsFromCalendar(m) {
+            function scanGroups(m) {
+                const sel = document.getElementById(m.selectId);
+                const faculty = sel ? sel.value : null;
+                if (!faculty) return;
+
+                // Jeśli zmienił się kierunek, resetujemy zbiór grup
+                if (state[m.mode].faculty !== faculty) {
+                    state[m.mode].faculty = faculty;
+                    state[m.mode].available = new Set();
+                    state[m.mode].selected = null;
+                }
+
+                const beforeSize = state[m.mode].available.size;
+
+                // 1. Skanuj cały JSON semestru z API (łapie P5 nawet jeśli w tym tygodniu jej nie ma)
+                scanApiPayloadsForFaculty(faculty, state[m.mode].available);
+
+                // 2. Skanuj widoczne kafelki w kalendarzu
                 const cal = document.getElementById(m.calId);
-                if (!cal) return;
+                if (cal) {
+                    cal.querySelectorAll(".fc-event").forEach(ev => {
+                        extractGroupsFromText(ev.innerText).forEach(g => state[m.mode].available.add(g));
+                    });
+                }
 
-                const found = new Set();
-                cal.querySelectorAll(".fc-event").forEach(ev => {
-                    const matches = ev.innerText.match(GROUP_REGEX);
-                    if (matches) matches.forEach(g => found.add(g));
-                });
+                const prefs = loadLocalPrefs();
+                const savedList = prefs.groups ? prefs.groups[`${m.mode}:${faculty}`] : null;
 
-                if (found.size === 0) return;
-
-                const sorted = sortGroups(Array.from(found));
-                const prevKey = state[m.mode].available.join(",");
-                const nextKey = sorted.join(",");
-
-                if (prevKey !== nextKey) {
-                    state[m.mode].available = sorted;
-                    const sel = document.getElementById(m.selectId);
-                    const prefs = loadLocalPrefs();
-                    const savedList = sel && prefs.groups ? prefs.groups[`${m.mode}:${sel.value}`] : null;
-
+                if (state[m.mode].selected === null && state[m.mode].available.size > 0) {
                     if (Array.isArray(savedList)) {
-                        state[m.mode].selected = new Set(savedList.filter(g => found.has(g)));
+                        state[m.mode].selected = new Set(savedList.map(normalizeGroup));
+                        state[m.mode].selected.forEach(g => state[m.mode].available.add(g));
                     } else {
-                        state[m.mode].selected = new Set(sorted);
+                        state[m.mode].selected = new Set(state[m.mode].available);
+                    }
+                    renderGroupMenu(m);
+                } else if (state[m.mode].available.size !== beforeSize) {
+                    // Jeśli w tle doszły nowe grupy, a wcześniej wszystko było zaznaczone, zaznacz je również
+                    if (!Array.isArray(savedList) && state[m.mode].selected) {
+                        state[m.mode].available.forEach(g => state[m.mode].selected.add(g));
                     }
                     renderGroupMenu(m);
                 }
@@ -587,7 +775,7 @@
                 const optionsEl = m.optionsEl;
                 if (!optionsEl) return;
 
-                const available = state[m.mode].available;
+                const available = sortGroups(Array.from(state[m.mode].available));
                 const selected = state[m.mode].selected || new Set(available);
                 optionsEl.innerHTML = "";
 
@@ -619,8 +807,8 @@
                 const available = state[m.mode].available;
 
                 cal.querySelectorAll(".fc-event").forEach(ev => {
-                    const matches = ev.innerText.match(GROUP_REGEX);
-                    if (!matches || selected.size === available.length) {
+                    const matches = extractGroupsFromText(ev.innerText);
+                    if (matches.length === 0 || (available.size > 0 && selected.size >= available.size)) {
                         ev.style.display = "";
                         return;
                     }
@@ -653,7 +841,6 @@
                     const menu = picker.querySelector(".wk-group-menu");
                     if (!trigger || !menu) return;
 
-                    // Przenosimy okienko bezpośrednio do <body> (ponad tło i poza warstwy CSS WIEiK)
                     document.body.appendChild(menu);
 
                     m.trigger = trigger;
@@ -661,7 +848,6 @@
                     m.menu = menu;
                     m.optionsEl = menu.querySelector(".wk-group-options");
 
-                    // Blokujemy zamykanie okienka przez oryginalny skrypt WIEiK podczas klikania w środku
                     ["click", "mousedown", "pointerdown"].forEach(evt => {
                         menu.addEventListener(evt, e => e.stopPropagation());
                     });
@@ -673,7 +859,8 @@
                     trigger.addEventListener("click", (e) => {
                         e.preventDefault();
                         e.stopImmediatePropagation();
-                        scanGroupsFromCalendar(m);
+                        scanGroups(m);
+                        renderGroupMenu(m);
                         const isOpen = !menu.hidden;
                         closeAll();
                         if (!isOpen) {
@@ -715,25 +902,29 @@
 
                     const cal = document.getElementById(m.calId);
                     if (cal) {
-                        const obs = new MutationObserver(() => scanGroupsFromCalendar(m));
+                        const obs = new MutationObserver(() => scanGroups(m));
                         obs.observe(cal, { childList: true, subtree: true });
                     }
 
                     const sel = document.getElementById(m.selectId);
                     if (sel) {
                         sel.addEventListener("change", () => {
-                            state[m.mode].available = [];
-                            state[m.mode].selected = null;
+                            state[m.mode].faculty = null;
                             setTimeout(() => {
-                                scanGroupsFromCalendar(m);
+                                scanGroups(m);
                                 savePrefs();
-                            }, 400);
+                            }, 100);
                         });
                     }
                 });
 
+                // Reaguj natychmiast jak tylko API (lub cache) zwróci JSON z zajęciami
+                window.addEventListener("wk-api-data", () => {
+                    modes.forEach(m => scanGroups(m));
+                });
+
                 document.querySelectorAll(".wk-schedule-mode").forEach(tab => {
-                    tab.addEventListener("click", () => setTimeout(savePrefs, 150));
+                    tab.addEventListener("click", () => setTimeout(savePrefs, 100));
                 });
             }
 
@@ -754,13 +945,11 @@
                     }
                 });
 
-                setTimeout(() => {
-                    isRestoring = false;
-                    modes.forEach(m => {
-                        state[m.mode].available = [];
-                        scanGroupsFromCalendar(m);
-                    });
-                }, 700);
+                isRestoring = false;
+                modes.forEach(m => {
+                    state[m.mode].faculty = null;
+                    scanGroups(m);
+                });
             }
 
             async function updateAuthUI(user) {
@@ -770,7 +959,9 @@
                 if (user) {
                     document.getElementById("my-user-email").textContent = user.email;
                     setStatus("Zalogowano ✓");
-                    const { data } = await sb.from("user_prefs").select("data").eq("user_id", user.id).single();
+                    const client = getSb();
+                    if (!client) return;
+                    const { data } = await client.from("user_prefs").select("data").eq("user_id", user.id).single();
                     if (data && data.data) {
                         localStorage.setItem(STORAGE_KEY, JSON.stringify(data.data));
                         applyPrefs(data.data);
@@ -779,33 +970,46 @@
             }
 
             async function login() {
+                const client = getSb();
+                if (!client) return alert("Ładowanie modułu logowania, spróbuj za sekundę.");
                 const email = document.getElementById("my-email").value.trim();
                 const password = document.getElementById("my-password").value;
-                const { data, error } = await sb.auth.signInWithPassword({ email, password });
+                const { data, error } = await client.auth.signInWithPassword({ email, password });
                 if (error) return alert("Błąd logowania: " + error.message);
                 updateAuthUI(data.user);
             }
 
             async function register() {
+                const client = getSb();
+                if (!client) return alert("Ładowanie modułu logowania, spróbuj za sekundę.");
                 const email = document.getElementById("my-email").value.trim();
                 const password = document.getElementById("my-password").value;
-                const { data, error } = await sb.auth.signUp({ email, password });
+                const { data, error } = await client.auth.signUp({ email, password });
                 if (error) return alert("Błąd rejestracji: " + error.message);
                 alert("Konto utworzone! Możesz się teraz zalogować.");
                 if (data.user) updateAuthUI(data.user);
             }
 
             async function logout() {
-                await sb.auth.signOut();
+                const client = getSb();
+                if (client) await client.auth.signOut();
                 updateAuthUI(null);
                 setStatus("Wylogowano (zapis lokalny)");
             }
 
-            window.addEventListener("load", async () => {
+            // Start natychmiast po załadowaniu struktury strony (nie czekamy na ciężkie skrypty)
+            document.addEventListener("DOMContentLoaded", () => {
                 initCustomGroupModals();
-                const { data } = await sb.auth.getUser();
-                if (data?.user) await updateAuthUI(data.user);
-                setTimeout(() => applyPrefs(loadLocalPrefs()), 600);
+                applyPrefs(loadLocalPrefs());
+
+                // Sprawdzenie sesji Supabase w tle
+                const checkAuth = async () => {
+                    const client = getSb();
+                    if (!client) return setTimeout(checkAuth, 150);
+                    const { data } = await client.auth.getUser();
+                    if (data?.user) await updateAuthUI(data.user);
+                };
+                checkAuth();
             });
 
             return { login, register, logout };
