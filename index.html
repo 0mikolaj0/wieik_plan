@@ -83,7 +83,7 @@
             background: #374151;
         }
 
-        /* Fix na menu grup – zawsze na wierzchu i wyśrodkowane */
+        /* Fix na menu grup – wygląd jak w oryginale + zawsze wyśrodkowany modal */
         .wk-filter-card,
         .wk-field-groups,
         .wk-group-picker {
@@ -91,23 +91,77 @@
         }
 
         .wk-group-menu:not([hidden]) {
-            display: block !important;
+            display: flex !important;
+            flex-direction: column !important;
+            gap: 12px !important;
             position: fixed !important;
             top: 50% !important;
             left: 50% !important;
             transform: translate(-50%, -50%) !important;
-            width: min(92vw, 420px) !important;
-            max-height: 80vh !important;
+            width: min(94vw, 560px) !important;
+            max-height: 82vh !important;
             overflow-y: auto !important;
             z-index: 99999 !important;
-            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7) !important;
+            background: #0f172a !important;
+            color: #f8fafc !important;
+            border: 1px solid #334155 !important;
+            padding: 16px !important;
             border-radius: 12px !important;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.75) !important;
+        }
+
+        .wk-group-menu-head {
+            display: flex !important;
+            justify-content: space-between !important;
+            align-items: center !important;
+            border-bottom: 1px solid #334155 !important;
+            padding-bottom: 10px !important;
+        }
+
+        .wk-group-menu-head strong {
+            color: #ffffff !important;
+            font-size: 16px !important;
+        }
+
+        .wk-group-menu-head small {
+            display: block;
+            color: #94a3b8 !important;
+        }
+
+        .wk-group-close,
+        .wk-group-actions button {
+            background: #4ade80 !important;
+            color: #052e16 !important;
+            border: none !important;
+            border-radius: 6px !important;
+            padding: 6px 12px !important;
+            font-weight: 700 !important;
+            cursor: pointer !important;
+        }
+
+        .wk-group-options {
+            display: grid !important;
+            grid-template-columns: repeat(auto-fill, minmax(74px, 1fr)) !important;
+            gap: 8px !important;
+        }
+
+        .wk-group-options label {
+            display: flex !important;
+            align-items: center !important;
+            gap: 6px !important;
+            padding: 8px 10px !important;
+            background: #1e293b !important;
+            border: 1px solid #334155 !important;
+            border-radius: 8px !important;
+            color: #f8fafc !important;
+            font-weight: 600 !important;
+            cursor: pointer !important;
         }
 
         .my-menu-backdrop {
             position: fixed;
             inset: 0;
-            background: rgba(0, 0, 0, 0.6);
+            background: rgba(0, 0, 0, 0.65);
             z-index: 99998;
             display: none;
         }
@@ -555,43 +609,24 @@
                 backdrop.className = "my-menu-backdrop";
                 document.body.appendChild(backdrop);
 
-                function closeAllMenus() {
-                    document.querySelectorAll(".wk-group-menu").forEach(m => m.hidden = true);
-                    document.querySelectorAll(".wk-group-trigger").forEach(t => t.setAttribute("aria-expanded", "false"));
-                    backdrop.style.display = "none";
+                function syncBackdrop() {
+                    const anyOpen = Array.from(document.querySelectorAll(".wk-group-menu"))
+                        .some(m => !m.hidden);
+                    backdrop.style.display = anyOpen ? "block" : "none";
                 }
 
-                backdrop.addEventListener("click", closeAllMenus);
-
-                document.querySelectorAll(".wk-group-picker").forEach(picker => {
-                    const trigger = picker.querySelector(".wk-group-trigger");
-                    const menu = picker.querySelector(".wk-group-menu");
-                    const closeBtn = picker.querySelector(".wk-group-close");
-                    if (!trigger || !menu) return;
-
-                    trigger.addEventListener("click", (e) => {
-                        e.preventDefault();
-                        e.stopImmediatePropagation();
-                        const isOpen = !menu.hidden;
-                        closeAllMenus();
-                        if (!isOpen) {
-                            menu.hidden = false;
-                            trigger.setAttribute("aria-expanded", "true");
-                            backdrop.style.display = "block";
-                        }
-                    }, true);
-
-                    if (closeBtn) {
-                        closeBtn.addEventListener("click", (e) => {
-                            e.preventDefault();
-                            e.stopImmediatePropagation();
-                            closeAllMenus();
-                        }, true);
-                    }
+                backdrop.addEventListener("click", () => {
+                    document.querySelectorAll(".wk-group-menu:not([hidden])").forEach(menu => {
+                        const closeBtn = menu.querySelector(".wk-group-close");
+                        if (closeBtn) closeBtn.click();
+                        else menu.hidden = true;
+                    });
+                    syncBackdrop();
                 });
 
-                document.addEventListener("keydown", (e) => {
-                    if (e.key === "Escape") closeAllMenus();
+                document.querySelectorAll(".wk-group-menu").forEach(menu => {
+                    const obs = new MutationObserver(syncBackdrop);
+                    obs.observe(menu, { attributes: true, attributeFilter: ["hidden", "class", "style"] });
                 });
             }
 
