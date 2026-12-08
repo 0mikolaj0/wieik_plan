@@ -744,7 +744,7 @@
                 const cal = document.getElementById(m.calId);
                 if (cal) {
                     cal.querySelectorAll(".fc-event").forEach(ev => {
-                        extractGroupsFromText(ev.innerText).forEach(g => state[m.mode].available.add(g));
+                        extractGroupsFromText(getEventText(ev)).forEach(g => state[m.mode].available.add(g));
                     });
                 }
 
@@ -799,22 +799,129 @@
                 });
             }
 
+            function getEventText(ev) {
+                if (!ev.dataset.wkText) {
+                    const txt = (ev.innerText || "").trim();
+                    if (txt) {
+                        ev.dataset.wkText = txt;
+                    } else {
+                        const walker = document.createTreeWalker(ev, NodeFilter.SHOW_TEXT);
+                        const parts = [];
+                        let node;
+                        while ((node = walker.nextNode())) parts.push(node.nodeValue);
+                        ev.dataset.wkText = parts.join(" ");
+                    }
+                }
+                return ev.dataset.wkText;
+            }
+
+            function relayoutTimeGridColumns(cal, isAllSelected) {
+                if (!cal || cal.offsetParent === null) return;
+
+                cal.querySelectorAll(".fc-timegrid-col-events").forEach(col => {
+                    const harnesses = Array.from(col.querySelectorAll(":scope > .fc-timegrid-event-harness"));
+                    if (harnesses.length === 0) return;
+
+                    // Zapamiętaj oryginalne pozycje z FullCalendar (raz dla każdego bloczka)
+                    harnesses.forEach(h => {
+                        if (!("origLeft" in h.dataset)) {
+                            h.dataset.origLeft = h.style.left || "";
+                            h.dataset.origRight = h.style.right || "";
+                            h.dataset.origZ = h.style.zIndex || "";
+                        }
+                    });
+
+                    // Gdy zaznaczone są wszystkie grupy – przywróć oryginalny układ FullCalendar
+                    if (isAllSelected) {
+                        harnesses.forEach(h => {
+                            h.style.left = h.dataset.origLeft;
+                            h.style.right = h.dataset.origRight;
+                            h.style.zIndex = h.dataset.origZ;
+                        });
+                        return;
+                    }
+
+                    // Zbierz tylko widoczne bloczki i ich pozycje pionowe
+                    const items = [];
+                    harnesses.forEach(h => {
+                        if (h.style.display === "none") return;
+                        const top = h.offsetTop;
+                        const height = h.offsetHeight;
+                        if (height <= 0) return;
+                        items.push({ el: h, top, bottom: top + height });
+                    });
+
+                    if (items.length === 0) return;
+
+                    items.sort((a, b) => (a.top - b.top) || (b.bottom - a.bottom));
+
+                    // Pogrupuj bloczki, które realnie nachodzą na siebie czasowo (2px tolerancji dla zajęć stykających się godziną)
+                    const clusters = [];
+                    let currentCluster = [];
+                    let clusterEnd = -Infinity;
+
+                    items.forEach(item => {
+                        if (currentCluster.length === 0 || item.top < clusterEnd - 2) {
+                            currentCluster.push(item);
+                            clusterEnd = Math.max(clusterEnd, item.bottom);
+                        } else {
+                            clusters.push(currentCluster);
+                            currentCluster = [item];
+                            clusterEnd = item.bottom;
+                        }
+                    });
+                    if (currentCluster.length > 0) clusters.push(currentCluster);
+
+                    // Rozłóż widoczne bloczki: brak kolizji = 100% szerokości, kolizja = równy podział
+                    clusters.forEach(cluster => {
+                        const laneEnds = [];
+                        cluster.forEach(item => {
+                            let lane = laneEnds.findIndex(end => end <= item.top + 2);
+                            if (lane === -1) {
+                                lane = laneEnds.length;
+                                laneEnds.push(item.bottom);
+                            } else {
+                                laneEnds[lane] = item.bottom;
+                            }
+                            item.lane = lane;
+                        });
+
+                        const totalLanes = laneEnds.length;
+                        cluster.forEach(item => {
+                            const leftPct = (item.lane / totalLanes) * 100;
+                            const rightPct = ((totalLanes - item.lane - 1) / totalLanes) * 100;
+                            item.el.style.left = leftPct + "%";
+                            item.el.style.right = rightPct + "%";
+                            item.el.style.zIndex = String(item.lane + 1);
+                        });
+                    });
+                });
+            }
+
             function filterCalendarEvents(m) {
                 const cal = document.getElementById(m.calId);
                 if (!cal || state[m.mode].selected === null) return;
 
                 const selected = state[m.mode].selected;
                 const available = state[m.mode].available;
+                const isAllSelected = available.size > 0 && selected.size >= available.size;
 
                 cal.querySelectorAll(".fc-event").forEach(ev => {
-                    const matches = extractGroupsFromText(ev.innerText);
-                    if (matches.length === 0 || (available.size > 0 && selected.size >= available.size)) {
+                    const wrapper = ev.closest(".fc-timegrid-event-harness, .fc-daygrid-event-harness") || ev;
+                    const matches = extractGroupsFromText(getEventText(ev));
+
+                    if (matches.length === 0 || isAllSelected) {
+                        wrapper.style.display = "";
                         ev.style.display = "";
                         return;
                     }
+
                     const visible = matches.some(g => selected.has(g));
+                    wrapper.style.display = visible ? "" : "none";
                     ev.style.display = visible ? "" : "none";
                 });
+
+                relayoutTimeGridColumns(cal, isAllSelected);
             }
 
             function initCustomGroupModals() {
@@ -924,7 +1031,12 @@
                 });
 
                 document.querySelectorAll(".wk-schedule-mode").forEach(tab => {
-                    tab.addEventListener("click", () => setTimeout(savePrefs, 100));
+                    tab.addEventListener("click", () => {
+                        setTimeout(() => {
+                            modes.forEach(m => filterCalendarEvents(m));
+                            savePrefs();
+                        }, 150);
+                    });
                 });
             }
 
