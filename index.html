@@ -462,24 +462,33 @@
     <!-- SUPABASE -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
-    <!-- LOGIKA ZAPISYWANIA GRUP, MENU I LOGOWANIA -->
+    <!-- LOGIKA ZAPISYWANIA GRUP, WŁASNEGO MENU I LOGOWANIA -->
     <script>
         const MySync = (() => {
             const SUPABASE_URL = "https://sefrzpcycdmizivugalr.supabase.co";
             const SUPABASE_ANON_KEY = "sb_publishable_SQxhnMyCd6hvc9MgY_ePNA_1EvDMf18";
 
             const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-            const STORAGE_KEY = "wieik_plus_prefs_v1";
+            const STORAGE_KEY = "wieik_plus_prefs_v2";
+            const GROUP_REGEX = /\b(W|C\d+|Lk\d+|L\d+|P\d+|S\d+|Lek\d+|K\d+)\b/g;
+
             let currentUser = null;
             let isRestoring = false;
 
             const modes = [
-                { mode: "stac", selectId: "faculty-select", pickerId: "group-filter-stac" },
-                { mode: "nies", selectId: "faculty-select-n", pickerId: "group-filter-nies" }
+                { mode: "stac", selectId: "faculty-select", pickerId: "group-filter-stac", calId: "calendar-kierunek" },
+                { mode: "nies", selectId: "faculty-select-n", pickerId: "group-filter-nies", calId: "calendar-kierunek-n" }
             ];
 
+            // Stan grup dla każdego trybu
+            const state = {
+                stac: { available: [], selected: null },
+                nies: { available: [], selected: null }
+            };
+
             function setStatus(msg) {
-                document.getElementById("my-save-status").textContent = msg;
+                const el = document.getElementById("my-save-status");
+                if (el) el.textContent = msg;
             }
 
             function loadLocalPrefs() {
@@ -487,7 +496,8 @@
                 catch { return {}; }
             }
 
-            function collectPrefs() {
+            async function savePrefs() {
+                if (isRestoring) return;
                 const prefs = loadLocalPrefs();
                 const activeTab = document.querySelector(".wk-schedule-mode.is-active");
                 if (activeTab) prefs.mode = activeTab.dataset.mode;
@@ -495,25 +505,15 @@
                 prefs.faculties = prefs.faculties || {};
                 prefs.groups = prefs.groups || {};
 
-                modes.forEach(({ mode, selectId, pickerId }) => {
+                modes.forEach(({ mode, selectId }) => {
                     const sel = document.getElementById(selectId);
-                    if (sel) prefs.faculties[mode] = sel.value;
-
-                    const picker = document.getElementById(pickerId);
-                    if (picker) {
-                        const checkboxes = picker.querySelectorAll('.wk-group-options input[type="checkbox"]');
-                        if (checkboxes.length > 0 && sel) {
-                            const checked = Array.from(checkboxes).filter(c => c.checked).map(c => c.value);
-                            prefs.groups[`${mode}:${sel.value}`] = checked;
-                        }
+                    if (!sel) return;
+                    prefs.faculties[mode] = sel.value;
+                    if (state[mode].selected !== null) {
+                        prefs.groups[`${mode}:${sel.value}`] = Array.from(state[mode].selected);
                     }
                 });
-                return prefs;
-            }
 
-            async function savePrefs() {
-                if (isRestoring) return;
-                const prefs = collectPrefs();
                 localStorage.setItem(STORAGE_KEY, JSON.stringify(prefs));
                 setStatus(currentUser ? "Zapisano w chmurze ✓" : "Zapisano lokalnie ✓");
 
@@ -526,26 +526,209 @@
                 }
             }
 
-            function applyGroupsForMode(modeObj, prefs) {
-                const sel = document.getElementById(modeObj.selectId);
-                const picker = document.getElementById(modeObj.pickerId);
-                if (!sel || !picker || !prefs.groups) return;
+            // Sortowanie grup w kolejności jak na WIEiK: W, C, L, Lk, P, S, Lek
+            function sortGroups(arr) {
+                const order = { W: 1, C: 2, L: 3, Lk: 4, P: 5, S: 6, Lek: 7, K: 8 };
+                return arr.sort((a, b) => {
+                    const ma = a.match(/^([A-Za-z]+)(\d*)$/);
+                    const mb = b.match(/^([A-Za-z]+)(\d*)$/);
+                    const pa = order[ma?.[1]] || 99;
+                    const pb = order[mb?.[1]] || 99;
+                    if (pa !== pb) return pa - pb;
+                    return (parseInt(ma?.[2] || "0", 10)) - (parseInt(mb?.[2] || "0", 10));
+                });
+            }
 
-                const savedList = prefs.groups[`${modeObj.mode}:${sel.value}`];
-                if (!Array.isArray(savedList)) return;
+            // Wyciąga listę grup z kafelków w kalendarzu
+            function scanGroupsFromCalendar(m) {
+                const cal = document.getElementById(m.calId);
+                if (!cal) return;
 
-                const checkboxes = picker.querySelectorAll('.wk-group-options input[type="checkbox"]');
-                if (checkboxes.length === 0) return;
+                const found = new Set();
+                cal.querySelectorAll(".fc-event").forEach(ev => {
+                    const matches = ev.innerText.match(GROUP_REGEX);
+                    if (matches) matches.forEach(g => found.add(g));
+                });
 
-                isRestoring = true;
-                checkboxes.forEach(cb => {
-                    const shouldCheck = savedList.includes(cb.value);
-                    if (cb.checked !== shouldCheck) {
-                        cb.checked = shouldCheck;
-                        cb.dispatchEvent(new Event("change", { bubbles: true }));
+                if (found.size === 0) return;
+
+                const sorted = sortGroups(Array.from(found));
+                const prevKey = state[m.mode].available.join(",");
+                const nextKey = sorted.join(",");
+
+                if (prevKey !== nextKey) {
+                    state[m.mode].available = sorted;
+                    const sel = document.getElementById(m.selectId);
+                    const prefs = loadLocalPrefs();
+                    const savedList = sel && prefs.groups ? prefs.groups[`${m.mode}:${sel.value}`] : null;
+
+                    if (Array.isArray(savedList)) {
+                        state[m.mode].selected = new Set(savedList.filter(g => found.has(g)));
+                    } else {
+                        state[m.mode].selected = new Set(sorted); // Domyślnie wszystkie zaznaczone
+                    }
+                    renderGroupMenu(m);
+                }
+
+                filterCalendarEvents(m);
+            }
+
+            // Buduje checkboxy w okienku wyboru grup
+            function renderGroupMenu(m) {
+                const picker = document.getElementById(m.pickerId);
+                if (!picker) return;
+
+                const optionsEl = picker.querySelector(".wk-group-options");
+                const triggerVal = picker.querySelector(".wk-group-trigger-value");
+                const available = state[m.mode].available;
+                const selected = state[m.mode].selected || new Set(available);
+
+                if (triggerVal) {
+                    if (selected.size === 0) triggerVal.textContent = "Nie wybrano grup";
+                    else if (selected.size === available.length) triggerVal.textContent = "Wszystkie grupy";
+                    else triggerVal.textContent = `Wybrano: ${selected.size} (${Array.from(selected).slice(0, 3).join(", ")}${selected.size > 3 ? "..." : ""})`;
+                }
+
+                if (!optionsEl) return;
+                optionsEl.innerHTML = "";
+
+                available.forEach(group => {
+                    const label = document.createElement("label");
+                    const cb = document.createElement("input");
+                    cb.type = "checkbox";
+                    cb.value = group;
+                    cb.checked = selected.has(group);
+
+                    cb.addEventListener("change", () => {
+                        if (cb.checked) selected.add(group);
+                        else selected.delete(group);
+                        renderGroupMenu(m);
+                        filterCalendarEvents(m);
+                        savePrefs();
+                    });
+
+                    label.append(cb, document.createTextNode(" " + group));
+                    optionsEl.appendChild(label);
+                });
+            }
+
+            // Pokazuje/ukrywa kafelki zajęć w kalendarzu
+            function filterCalendarEvents(m) {
+                const cal = document.getElementById(m.calId);
+                if (!cal || state[m.mode].selected === null) return;
+
+                const selected = state[m.mode].selected;
+                const available = state[m.mode].available;
+
+                cal.querySelectorAll(".fc-event").forEach(ev => {
+                    const matches = ev.innerText.match(GROUP_REGEX);
+                    if (!matches) {
+                        // Zajęcia bez oznaczenia grupy zostawiamy widoczne
+                        ev.style.display = "";
+                        return;
+                    }
+                    if (selected.size === available.length) {
+                        ev.style.display = "";
+                        return;
+                    }
+                    const visible = matches.some(g => selected.has(g));
+                    ev.style.display = visible ? "" : "none";
+                });
+            }
+
+            // Nasza niezawodna obsługa otwierania/zamykania okienka grup
+            function initCustomGroupModals() {
+                const backdrop = document.createElement("div");
+                backdrop.className = "my-menu-backdrop";
+                document.body.appendChild(backdrop);
+
+                function closeAll() {
+                    document.querySelectorAll(".wk-group-menu").forEach(menu => menu.hidden = true);
+                    document.querySelectorAll(".wk-group-trigger").forEach(t => t.setAttribute("aria-expanded", "false"));
+                    backdrop.style.display = "none";
+                }
+
+                backdrop.addEventListener("click", closeAll);
+                document.addEventListener("keydown", e => { if (e.key === "Escape") closeAll(); });
+
+                modes.forEach(m => {
+                    const picker = document.getElementById(m.pickerId);
+                    if (!picker) return;
+
+                    const trigger = picker.querySelector(".wk-group-trigger");
+                    const menu = picker.querySelector(".wk-group-menu");
+                    const closeBtn = picker.querySelector(".wk-group-close");
+                    const btnAll = picker.querySelector('[data-action="all"]');
+                    const btnNone = picker.querySelector('[data-action="none"]');
+
+                    if (trigger && menu) {
+                        trigger.addEventListener("click", (e) => {
+                            e.preventDefault();
+                            e.stopImmediatePropagation();
+                            scanGroupsFromCalendar(m);
+                            const isOpen = !menu.hidden;
+                            closeAll();
+                            if (!isOpen) {
+                                menu.hidden = false;
+                                trigger.setAttribute("aria-expanded", "true");
+                                backdrop.style.display = "block";
+                            }
+                        }, true);
+                    }
+
+                    if (closeBtn) {
+                        closeBtn.addEventListener("click", (e) => {
+                            e.preventDefault();
+                            e.stopImmediatePropagation();
+                            closeAll();
+                        }, true);
+                    }
+
+                    if (btnAll) {
+                        btnAll.addEventListener("click", (e) => {
+                            e.preventDefault();
+                            e.stopImmediatePropagation();
+                            state[m.mode].selected = new Set(state[m.mode].available);
+                            renderGroupMenu(m);
+                            filterCalendarEvents(m);
+                            savePrefs();
+                        }, true);
+                    }
+
+                    if (btnNone) {
+                        btnNone.addEventListener("click", (e) => {
+                            e.preventDefault();
+                            e.stopImmediatePropagation();
+                            state[m.mode].selected = new Set();
+                            renderGroupMenu(m);
+                            filterCalendarEvents(m);
+                            savePrefs();
+                        }, true);
+                    }
+
+                    // Obserwuj kalendarz – przy każdej zmianie tygodnia lub kierunku odśwież grupy i filtr
+                    const cal = document.getElementById(m.calId);
+                    if (cal) {
+                        const obs = new MutationObserver(() => scanGroupsFromCalendar(m));
+                        obs.observe(cal, { childList: true, subtree: true });
+                    }
+
+                    const sel = document.getElementById(m.selectId);
+                    if (sel) {
+                        sel.addEventListener("change", () => {
+                            state[m.mode].available = [];
+                            state[m.mode].selected = null;
+                            setTimeout(() => {
+                                scanGroupsFromCalendar(m);
+                                savePrefs();
+                            }, 400);
+                        });
                     }
                 });
-                setTimeout(() => { isRestoring = false; }, 150);
+
+                document.querySelectorAll(".wk-schedule-mode").forEach(tab => {
+                    tab.addEventListener("click", () => setTimeout(savePrefs, 150));
+                });
             }
 
             function applyPrefs(prefs) {
@@ -567,67 +750,11 @@
 
                 setTimeout(() => {
                     isRestoring = false;
-                    modes.forEach(m => applyGroupsForMode(m, prefs));
-                }, 400);
-            }
-
-            function initObservers() {
-                modes.forEach(m => {
-                    const sel = document.getElementById(m.selectId);
-                    if (sel) sel.addEventListener("change", () => setTimeout(savePrefs, 100));
-
-                    const picker = document.getElementById(m.pickerId);
-                    if (!picker) return;
-
-                    picker.addEventListener("change", (e) => {
-                        if (e.target.matches('input[type="checkbox"]')) savePrefs();
+                    modes.forEach(m => {
+                        state[m.mode].available = [];
+                        scanGroupsFromCalendar(m);
                     });
-
-                    picker.addEventListener("click", (e) => {
-                        if (e.target.matches('[data-action="all"], [data-action="none"]')) {
-                            setTimeout(savePrefs, 100);
-                        }
-                    });
-
-                    const optionsEl = picker.querySelector(".wk-group-options");
-                    if (optionsEl) {
-                        const obs = new MutationObserver(() => {
-                            const prefs = loadLocalPrefs();
-                            applyGroupsForMode(m, prefs);
-                        });
-                        obs.observe(optionsEl, { childList: true });
-                    }
-                });
-
-                document.querySelectorAll(".wk-schedule-mode").forEach(tab => {
-                    tab.addEventListener("click", () => setTimeout(savePrefs, 100));
-                });
-            }
-
-            function initGroupMenuFix() {
-                const backdrop = document.createElement("div");
-                backdrop.className = "my-menu-backdrop";
-                document.body.appendChild(backdrop);
-
-                function syncBackdrop() {
-                    const anyOpen = Array.from(document.querySelectorAll(".wk-group-menu"))
-                        .some(m => !m.hidden);
-                    backdrop.style.display = anyOpen ? "block" : "none";
-                }
-
-                backdrop.addEventListener("click", () => {
-                    document.querySelectorAll(".wk-group-menu:not([hidden])").forEach(menu => {
-                        const closeBtn = menu.querySelector(".wk-group-close");
-                        if (closeBtn) closeBtn.click();
-                        else menu.hidden = true;
-                    });
-                    syncBackdrop();
-                });
-
-                document.querySelectorAll(".wk-group-menu").forEach(menu => {
-                    const obs = new MutationObserver(syncBackdrop);
-                    obs.observe(menu, { attributes: true, attributeFilter: ["hidden", "class", "style"] });
-                });
+                }, 700);
             }
 
             async function updateAuthUI(user) {
@@ -669,11 +796,10 @@
             }
 
             window.addEventListener("load", async () => {
-                initObservers();
-                initGroupMenuFix();
+                initCustomGroupModals();
                 const { data } = await sb.auth.getUser();
                 if (data?.user) await updateAuthUI(data.user);
-                setTimeout(() => applyPrefs(loadLocalPrefs()), 500);
+                setTimeout(() => applyPrefs(loadLocalPrefs()), 600);
             });
 
             return { login, register, logout };
