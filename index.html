@@ -3,494 +3,630 @@
 
 <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Plan WIEiK PK</title>
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Plany WIEiK PK (Zapisywanie grup)</title>
+
+    <!-- Oryginalne style WIEiK + FullCalendar -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/main.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fullcalendar/list@5.11.3/main.min.css">
+    <link rel="stylesheet" href="https://plany.wieik.pk.edu.pl/lib/tpl/kiwiki/css/plan-page.css?v=24">
+
     <style>
-        :root {
-            --bg: #f8fafc;
-            --surface: #ffffff;
-            --text: #0f172a;
-            --muted: #64748b;
-            --border: #e2e8f0;
-            --primary: #2563eb;
-            --primary-hover: #1d4ed8;
-            --green-bg: #dcfce7;
-            --green-border: #16a34a;
-            --green-text: #166534;
-        }
-
-        * {
-            box-sizing: border-box;
-        }
-
         body {
             margin: 0;
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-            background: var(--bg);
-            color: var(--text);
-            line-height: 1.5;
+            font-family: system-ui, -apple-system, sans-serif;
         }
 
-        .container {
-            max-width: 1200px;
-            margin: 0 auto;
-            padding: 16px;
-        }
-
-        /* Górny pasek */
-        .topbar {
+        /* Nasz pasek konta i zapisu na samej górze */
+        .my-auth-bar {
+            background: #111827;
+            color: #f9fafb;
+            padding: 10px 16px;
             display: flex;
             flex-wrap: wrap;
-            gap: 12px;
             align-items: center;
             justify-content: space-between;
-            background: var(--surface);
-            padding: 12px 16px;
-            border-radius: 10px;
-            border: 1px solid var(--border);
-            margin-bottom: 14px;
+            gap: 10px;
+            font-size: 13px;
+            border-bottom: 1px solid #1f2937;
         }
 
-        .brand {
+        .my-auth-bar .status-pill {
+            background: #1f2937;
+            padding: 4px 10px;
+            border-radius: 999px;
+            color: #86efac;
+            font-weight: 500;
+        }
+
+        .my-auth-controls {
             display: flex;
-            flex-direction: column;
-        }
-
-        .brand strong {
-            font-size: 16px;
-            font-weight: 700;
-        }
-
-        .brand span {
-            font-size: 12px;
-            color: var(--muted);
-        }
-
-        .actions {
-            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
             gap: 8px;
         }
 
-        button {
-            background: var(--primary);
+        .my-auth-controls input {
+            background: #1f2937;
+            border: 1px solid #374151;
+            color: #fff;
+            padding: 6px 10px;
+            border-radius: 6px;
+            font-size: 13px;
+        }
+
+        .my-auth-controls button {
+            background: #2563eb;
             color: #fff;
             border: none;
-            padding: 8px 14px;
-            border-radius: 7px;
-            font-weight: 500;
-            font-size: 13px;
-            cursor: pointer;
-            transition: background 0.15s;
-        }
-
-        button:hover {
-            background: var(--primary-hover);
-        }
-
-        button.secondary {
-            background: #f1f5f9;
-            color: var(--text);
-            border: 1px solid var(--border);
-        }
-
-        button.secondary:hover {
-            background: #e2e8f0;
-        }
-
-        /* Panel wyboru grup */
-        .controls {
-            background: var(--surface);
-            padding: 14px 16px;
-            border-radius: 10px;
-            border: 1px solid var(--border);
-            margin-bottom: 14px;
-            display: none;
-        }
-
-        .controls-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            flex-wrap: wrap;
-            gap: 8px;
-            margin-bottom: 10px;
-            font-size: 14px;
-        }
-
-        .toggle-label {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            font-size: 13px;
-            color: var(--muted);
-            cursor: pointer;
-            user-select: none;
-        }
-
-        .groups-grid {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 6px;
-        }
-
-        .group-chip {
-            padding: 5px 11px;
+            padding: 6px 12px;
             border-radius: 6px;
-            font-size: 13px;
-            font-weight: 500;
-            background: #f1f5f9;
-            color: var(--text);
-            border: 1px solid var(--border);
             cursor: pointer;
-            user-select: none;
-            transition: all 0.12s;
-        }
-
-        .group-chip:hover {
-            border-color: #cbd5e1;
-        }
-
-        .group-chip.active {
-            background: var(--green-bg);
-            border-color: var(--green-border);
-            color: var(--green-text);
-        }
-
-        .manual-add {
-            margin-top: 12px;
-            padding-top: 12px;
-            border-top: 1px solid var(--border);
-            display: flex;
-            gap: 8px;
-        }
-
-        .manual-add input {
-            border: 1px solid var(--border);
-            border-radius: 6px;
-            padding: 6px 10px;
-            font-size: 13px;
-            width: 190px;
-            outline: none;
-        }
-
-        .manual-add input:focus {
-            border-color: var(--primary);
-        }
-
-        /* Treść planu z DokuWiki */
-        .content-wrapper {
-            background: var(--surface);
-            padding: 16px;
-            border-radius: 10px;
-            border: 1px solid var(--border);
-            overflow-x: auto;
-        }
-
-        /* FIX na wielkie ikony i śmieci z DokuWiki */
-        .content-wrapper svg,
-        .content-wrapper img {
-            max-width: 18px !important;
-            max-height: 18px !important;
-            width: auto !important;
-            height: auto !important;
-            vertical-align: middle;
-            margin-right: 4px;
-        }
-
-        .content-wrapper .secedit,
-        .content-wrapper .toc,
-        .content-wrapper #dw__toc {
-            display: none !important;
-        }
-
-        .content-wrapper h1,
-        .content-wrapper h2,
-        .content-wrapper h3 {
-            margin-top: 0.6em;
-            margin-bottom: 0.4em;
-            font-weight: 700;
-            color: var(--text);
-        }
-
-        .content-wrapper h1 {
-            font-size: 20px;
-        }
-
-        .content-wrapper h2 {
-            font-size: 17px;
-        }
-
-        .content-wrapper h3 {
-            font-size: 15px;
-        }
-
-        .content-wrapper ul {
-            padding-left: 20px;
-            margin: 8px 0;
-        }
-
-        .content-wrapper li {
-            margin-bottom: 6px;
-        }
-
-        .content-wrapper a {
-            color: var(--primary);
-            text-decoration: none;
-            font-weight: 500;
-        }
-
-        .content-wrapper a:hover {
-            text-decoration: underline;
-        }
-
-        /* Tabela planu */
-        .content-wrapper table {
-            border-collapse: collapse;
-            width: 100%;
-            font-size: 13px;
-            margin-top: 8px;
-        }
-
-        .content-wrapper th {
-            background: #f1f5f9;
             font-weight: 600;
-            text-align: left;
-            padding: 8px 10px;
-            border: 1px solid var(--border);
-            white-space: nowrap;
+            font-size: 13px;
         }
 
-        .content-wrapper td {
-            border: 1px solid var(--border);
-            padding: 8px 10px;
-            vertical-align: top;
-            transition: opacity 0.15s;
-        }
-
-        .status {
-            color: var(--muted);
-            font-size: 14px;
-            padding: 24px;
-            text-align: center;
-        }
-
-        @media (max-width: 600px) {
-            .container {
-                padding: 10px;
-            }
-
-            .content-wrapper {
-                padding: 10px;
-            }
-
-            .content-wrapper table {
-                font-size: 12px;
-            }
-
-            .content-wrapper th,
-            .content-wrapper td {
-                padding: 6px;
-            }
+        .my-auth-controls button.secondary {
+            background: #374151;
         }
     </style>
 </head>
 
-<body>
+<body id="kiwiki" class="darkmode">
 
-    <div class="container">
-        <div class="topbar">
-            <div class="brand">
-                <strong>Plan WIEiK PK</strong>
-                <span id="current-path">start:plany</span>
-            </div>
-            <div class="actions">
-                <button class="secondary" onclick="loadPlan('start:plany')">Start</button>
-                <button onclick="copyShareLink()">Udostępnij</button>
-            </div>
+    <!-- NASZ PASEK ZAPISU I LOGOWANIA -->
+    <div class="my-auth-bar">
+        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+            <strong>Plan WIEiK+</strong>
+            <span id="my-save-status" class="status-pill">Zapis lokalny aktywny</span>
         </div>
-
-        <div id="controls" class="controls">
-            <div class="controls-header">
-                <strong>Twoje grupy</strong>
-                <label class="toggle-label">
-                    <input type="checkbox" id="hide-others" checked onchange="saveAndApply()" />
-                    Wyszarz pozostałe
-                </label>
-            </div>
-            <div id="groups-list" class="groups-grid"></div>
-            <div class="manual-add">
-                <input type="text" id="custom-group" placeholder="Inna grupa (np. L02)" />
-                <button class="secondary" onclick="addCustomGroup()">Dodaj</button>
-            </div>
+        <div id="my-auth-logged-out" class="my-auth-controls">
+            <input type="email" id="my-email" placeholder="Twój e-mail" />
+            <input type="password" id="my-password" placeholder="Hasło (min. 6 znaków)" />
+            <button type="button" onclick="MySync.login()">Zaloguj</button>
+            <button type="button" class="secondary" onclick="MySync.register()">Załóż konto</button>
         </div>
-
-        <div id="content" class="content-wrapper">
-            <div class="status">Ładowanie planu...</div>
+        <div id="my-auth-logged-in" class="my-auth-controls" style="display:none;">
+            <span id="my-user-email"></span>
+            <button type="button" class="secondary" onclick="MySync.logout()">Wyloguj</button>
         </div>
     </div>
 
+    <!-- ORYGINALNA STRONA WIEiK -->
+    <div class="wk-plan-page">
+        <div id="plan-viewport">
+            <main id="plan-wrapper">
+
+                <div class="headerNaglowek" aria-label="Wydział Inżynierii Elektrycznej i Komputerowej">
+                    <a href="https://www.wieik.pk.edu.pl" aria-label="Przejdź do strony WIEiK">
+                        <span class="clickable-area left-logo"></span>
+                    </a>
+                    <a href="https://www.pk.edu.pl" aria-label="Przejdź do strony Politechniki Krakowskiej">
+                        <span class="clickable-area right-logo"></span>
+                    </a>
+                </div>
+
+                <nav class="wk-main-tabs tab-container" role="tablist" aria-label="Główne sekcje">
+                    <div class="wk-main-tab tab active is-active" data-panel="schedule" role="tab" tabindex="0"
+                        aria-selected="true">Harmonogram</div>
+                    <div class="wk-main-tab tab" data-panel="instructors" role="tab" tabindex="0" aria-selected="false">
+                        Wykładowcy</div>
+                    <div class="wk-main-tab tab" data-panel="rooms" role="tab" tabindex="0" aria-selected="false">Sale
+                    </div>
+                    <div class="wk-main-tab tab" data-panel="info" role="tab" tabindex="0" aria-selected="false">
+                        Informacje</div>
+                </nav>
+
+                <section id="wk-panel-schedule" class="wk-main-panel is-active" data-panel="schedule" role="tabpanel">
+                    <div class="wk-schedule-modes sub-tab-container" role="tablist" aria-label="Rodzaj studiów">
+                        <div class="wk-schedule-mode sub-tab active is-active" data-mode="stac" role="tab" tabindex="0"
+                            aria-selected="true">Stacjonarne</div>
+                        <div class="wk-schedule-mode sub-tab" data-mode="nies" role="tab" tabindex="0"
+                            aria-selected="false">Niestacjonarne</div>
+                        <div class="wk-schedule-mode sub-tab" data-mode="pod" role="tab" tabindex="0"
+                            aria-selected="false">Podyplomowe</div>
+                        <div class="wk-schedule-mode sub-tab" data-mode="erasmus" role="tab" tabindex="0"
+                            aria-selected="false">Erasmus</div>
+                        <div class="wk-schedule-mode sub-tab" data-mode="kons" role="tab" tabindex="0"
+                            aria-selected="false">Konsultacje</div>
+                    </div>
+
+                    <div id="wk-schedule-stac" class="wk-schedule-panel is-active" data-mode="stac">
+                        <div class="wk-section-title">
+                            <div>
+                                <span class="wk-eyebrow">Studia stacjonarne</span>
+                                <h2>Harmonogram zajęć</h2>
+                            </div>
+                        </div>
+
+                        <div class="wk-filter-card">
+                            <label class="wk-field wk-field-faculty">
+                                <span>Specjalność</span>
+                                <select id="faculty-select">
+                                    <option value="EiAs1">Elektrotechnika i Automatyka - semestr 1</option>
+                                    <option value="EiAs3">Elektrotechnika i Automatyka - semestr 3</option>
+                                    <option value="EiAs5">Elektrotechnika i Automatyka - semestr 5</option>
+                                    <option value="EiAs7A">Elektrotechnika i Automatyka AwUE - semestr 7</option>
+                                    <option value="EiAs7I">Elektrotechnika i Automatyka ISE - semestr 7</option>
+                                    <option value="IwIKs1" selected>Informatyka w Inżynierii Komputerowej - semestr 1
+                                    </option>
+                                    <option value="IwIKs3">Informatyka w Inżynierii Komputerowej - semestr 3</option>
+                                    <option value="IwIKs5">Informatyka w Inżynierii Komputerowej - semestr 5</option>
+                                    <option value="IwIKs7">Informatyka w Inżynierii Komputerowej - semestr 7</option>
+                                    <option value="EE1s1">Elektroenergetyka - semestr 1</option>
+                                    <option value="AwP4.0s2">Automatyka w Przemyśle 4.0 - semestr 2</option>
+                                    <option value="EE2s2">Elektroenergetyka - semestr 2</option>
+                                    <option value="Its2">Infotronika - semestr 2</option>
+                                </select>
+                            </label>
+                            <div class="wk-field wk-field-groups">
+                                <span>Grupy</span>
+                                <div id="group-filter-stac" class="wk-group-picker" data-empty-label="Nie wybrano grup">
+                                    <button type="button" class="wk-group-trigger" aria-expanded="false"
+                                        aria-haspopup="true">
+                                        <span class="wk-group-trigger-label">Grupy</span>
+                                        <span class="wk-group-trigger-value">Wszystkie grupy</span>
+                                        <span class="wk-group-trigger-arrow" aria-hidden="true">⌄</span>
+                                    </button>
+                                    <div class="wk-group-menu" hidden>
+                                        <div class="wk-group-menu-head">
+                                            <div>
+                                                <strong>Wybierz grupy</strong>
+                                                <small>Możesz zaznaczyć kilka pozycji.</small>
+                                            </div>
+                                            <button type="button" class="wk-group-close" aria-label="Zamknij">×</button>
+                                        </div>
+                                        <div class="wk-group-actions">
+                                            <button type="button" data-action="all">Wszystkie</button>
+                                            <button type="button" data-action="none">Wyczyść</button>
+                                        </div>
+                                        <div class="wk-group-options" role="group" aria-label="Dostępne grupy"></div>
+                                    </div>
+                                    <div class="wk-group-chips" aria-live="polite"></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div id="calendar-kierunek" class="wk-calendar"></div>
+                        <div id="hours-summary-stac" class="hours-summary" hidden></div>
+                    </div>
+
+                    <div id="wk-schedule-nies" class="wk-schedule-panel" data-mode="nies" hidden>
+                        <div class="wk-section-title">
+                            <div>
+                                <span class="wk-eyebrow">Studia niestacjonarne</span>
+                                <h2>Harmonogram zajęć</h2>
+                            </div>
+                        </div>
+
+                        <div class="wk-filter-card">
+                            <label class="wk-field wk-field-faculty">
+                                <span>Specjalność</span>
+                                <select id="faculty-select-n">
+                                    <option value="nEiAs1">Elektrotechnika i Automatyka - semestr 1</option>
+                                    <option value="nEiAs3">Elektrotechnika i Automatyka - semestr 3</option>
+                                    <option value="nEiAs5">Elektrotechnika i Automatyka - semestr 5</option>
+                                    <option value="nEiAs7A">Elektrotechnika i Automatyka AwUE - semestr 7</option>
+                                    <option value="nEiAs7I">Elektrotechnika i Automatyka ISE - semestr 7</option>
+                                    <option value="nIwIKs1" selected>Informatyka w Inżynierii Komputerowej - semestr 1
+                                    </option>
+                                    <option value="nIwIKs3">Informatyka w Inżynierii Komputerowej - semestr 3</option>
+                                    <option value="nIwIKs5">Informatyka w Inżynierii Komputerowej - semestr 5</option>
+                                    <option value="nIwIKs7">Informatyka w Inżynierii Komputerowej - semestr 7</option>
+                                    <option value="n2sEiAs1EE">Elektroenergetyka - semestr 1</option>
+                                    <option value="n2sEiAs3EE">Elektroenergetyka - semestr 3</option>
+                                    <option value="n2sIts1">Infotronika - semestr 1</option>
+                                    <option value="n2sIts3">Infotronika - semestr 3</option>
+                                </select>
+                            </label>
+                            <div class="wk-field wk-field-groups">
+                                <span>Grupy</span>
+                                <div id="group-filter-nies" class="wk-group-picker" data-empty-label="Nie wybrano grup">
+                                    <button type="button" class="wk-group-trigger" aria-expanded="false"
+                                        aria-haspopup="true">
+                                        <span class="wk-group-trigger-label">Grupy</span>
+                                        <span class="wk-group-trigger-value">Wszystkie grupy</span>
+                                        <span class="wk-group-trigger-arrow" aria-hidden="true">⌄</span>
+                                    </button>
+                                    <div class="wk-group-menu" hidden>
+                                        <div class="wk-group-menu-head">
+                                            <div>
+                                                <strong>Wybierz grupy</strong>
+                                                <small>Możesz zaznaczyć kilka pozycji.</small>
+                                            </div>
+                                            <button type="button" class="wk-group-close" aria-label="Zamknij">×</button>
+                                        </div>
+                                        <div class="wk-group-actions">
+                                            <button type="button" data-action="all">Wszystkie</button>
+                                            <button type="button" data-action="none">Wyczyść</button>
+                                        </div>
+                                        <div class="wk-group-options" role="group" aria-label="Dostępne grupy"></div>
+                                    </div>
+                                    <div class="wk-group-chips" aria-live="polite"></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div id="calendar-kierunek-n" class="wk-calendar"></div>
+                        <div id="n-hours-summary" class="hours-summary" hidden></div>
+                        <div id="n-table-host-kierunek" class="scroll-container" style="display:none;">
+                            <div id="n-grid-kierunek" class="grid-container"></div>
+                        </div>
+                    </div>
+
+                    <div id="wk-schedule-pod" class="wk-schedule-panel" data-mode="pod" hidden>
+                        <div class="wk-section-title">
+                            <div>
+                                <span class="wk-eyebrow">Studia podyplomowe</span>
+                                <h2>Harmonogram zajęć</h2>
+                            </div>
+                        </div>
+
+                        <div class="wk-filter-card">
+                            <label class="wk-field wk-field-faculty">
+                                <span>Studia podyplomowe</span>
+                                <select id="faculty-select-p">
+                                    <option value="pBIKIKSP" selected>Bezpieczeństwo infrastruktury krytycznej i
+                                        kluczowej w zakresie systemów przemysłowych</option>
+                                    <option value="pWRdETS">Współczesne rozwiązania dla elektrycznego transportu
+                                        szynowego</option>
+                                    <option value="pCITS">Cyberbezpieczeństwo infrastruktury transportu szynowego
+                                    </option>
+                                    <option value="pPWSI">Projektowanie i wdrażanie systemów sztucznej inteligencji
+                                    </option>
+                                </select>
+                            </label>
+                            <div class="wk-field wk-field-groups">
+                                <span>Grupy</span>
+                                <div id="group-filter-pod" class="wk-group-picker" data-empty-label="Nie wybrano grup">
+                                    <button type="button" class="wk-group-trigger" aria-expanded="false"
+                                        aria-haspopup="true">
+                                        <span class="wk-group-trigger-label">Grupy</span>
+                                        <span class="wk-group-trigger-value">Wszystkie grupy</span>
+                                        <span class="wk-group-trigger-arrow" aria-hidden="true">⌄</span>
+                                    </button>
+                                    <div class="wk-group-menu" hidden>
+                                        <div class="wk-group-menu-head">
+                                            <div>
+                                                <strong>Wybierz grupy</strong>
+                                                <small>Możesz zaznaczyć kilka pozycji.</small>
+                                            </div>
+                                            <button type="button" class="wk-group-close" aria-label="Zamknij">×</button>
+                                        </div>
+                                        <div class="wk-group-actions">
+                                            <button type="button" data-action="all">Wszystkie</button>
+                                            <button type="button" data-action="none">Wyczyść</button>
+                                        </div>
+                                        <div class="wk-group-options" role="group" aria-label="Dostępne grupy"></div>
+                                    </div>
+                                    <div class="wk-group-chips" aria-live="polite"></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div id="calendar-kierunek-p" class="wk-calendar"></div>
+                        <div id="hours-summary-pod" class="hours-summary" hidden></div>
+                        <div id="n-table-host-kierunek-p" class="scroll-container" style="display:none;">
+                            <div id="n-grid-kierunek-p" class="grid-container"></div>
+                        </div>
+                    </div>
+
+                    <div id="wk-schedule-erasmus" class="wk-schedule-panel" data-mode="erasmus" hidden>
+                        <div class="wk-section-title">
+                            <div><span class="wk-eyebrow">Program Erasmus</span>
+                                <h2>Harmonogram zajęć</h2>
+                            </div>
+                        </div>
+                        <input type="hidden" id="faculty-select-e" value="Erasmus">
+                        <div id="calendar-kierunek-e" class="wk-calendar"></div>
+                    </div>
+
+                    <div id="wk-schedule-kons" class="wk-schedule-panel" data-mode="kons" hidden>
+                        <div class="wk-section-title">
+                            <div><span class="wk-eyebrow">Konsultacje pracowników</span>
+                                <h2>Harmonogram konsultacji</h2>
+                            </div>
+                        </div>
+                        <input type="hidden" id="faculty-select-k" value="Konsultacje">
+                        <div id="calendar-konsultacje" class="wk-calendar"></div>
+                    </div>
+                </section>
+
+                <section id="wk-panel-instructors" class="wk-main-panel" data-panel="instructors" role="tabpanel"
+                    hidden>
+                    <div class="wk-section-title wk-section-title-split">
+                        <div><span class="wk-eyebrow">Poniedziałek–niedziela</span>
+                            <h2>Harmonogram wykładowcy</h2>
+                        </div>
+                    </div>
+                    <div class="wk-filter-card wk-filter-card-single">
+                        <label class="wk-field">
+                            <span>Wykładowca</span>
+                            <select id="instructor-select">
+                                <option value="Wszystkie">Wszyscy wykładowcy</option>
+                            </select>
+                        </label>
+                    </div>
+                    <div id="calendar-instructor" class="wk-calendar"></div>
+                </section>
+
+                <section id="wk-panel-rooms" class="wk-main-panel" data-panel="rooms" role="tabpanel" hidden>
+                    <div class="wk-section-title wk-section-title-split">
+                        <div><span class="wk-eyebrow">Poniedziałek–niedziela</span>
+                            <h2>Harmonogram sali</h2>
+                        </div>
+                    </div>
+                    <div class="wk-filter-card wk-filter-card-single">
+                        <label class="wk-field">
+                            <span>Sala</span>
+                            <select id="room-select">
+                                <option value="Wszystkie">Wszystkie sale</option>
+                            </select>
+                        </label>
+                    </div>
+                    <div id="calendar-sala" class="wk-calendar"></div>
+                </section>
+
+                <section id="wk-panel-info" class="wk-main-panel" data-panel="info" role="tabpanel" hidden>
+                    <div class="wk-section-title">
+                        <div><span class="wk-eyebrow">Pomoc i kontakt</span>
+                            <h2>Informacje</h2>
+                        </div>
+                    </div>
+                    <div class="wk-info-visual">
+                        <h3>Podział grup</h3>
+                        <img src="https://plany.wieik.pk.edu.pl/lib/tpl/kiwiki/images/podzial.png" alt="Podział grup">
+                    </div>
+                    <div class="wk-info-visual">
+                        <h3>Schemat wpisu w planie zajęć</h3>
+                        <img src="https://plany.wieik.pk.edu.pl/lib/tpl/kiwiki/images/przyklad.png"
+                            alt="Schemat elementów wpisu w planie">
+                    </div>
+                </section>
+
+                <div id="export-bar" class="wk-export-bar">
+                    <div>
+                        <strong>Eksport aktualnego widoku</strong>
+                        <small>Plik uwzględnia wybraną sekcję i filtry.</small>
+                    </div>
+                    <div class="wk-export-actions">
+                        <button type="button" onclick="WK.exportSelectedPDF()">PDF</button>
+                        <button type="button" onclick="WK.exportSelectedICS()">iCalendar</button>
+                        <button type="button" onclick="WK.exportSelectedExcel()">Excel</button>
+                    </div>
+                </div>
+
+            </main>
+        </div>
+    </div>
+
+    <!-- PRZEKIEROWANIE API NA NASZ PROXY VERCEL -->
     <script>
-        const groupRegex = /\b([1-9][0-9][A-Z][1-9]|[LCPSW]0?[1-9])\b/g;
-        let currentId = 'start:plany';
-        let selectedGroups = new Set();
-        let availableGroups = new Set();
+        window.WK_API_URL = "/api/wk_plan_api";
+        window.WK_APP_CONFIG = { csrf: "", user: "" };
+    </script>
 
-        function getStorageKey(id) {
-            return 'wieik_saved_' + id;
-        }
+    <!-- ORYGINALNE SKRYPTY WIEiK -->
+    <script src="https://plany.wieik.pk.edu.pl/lib/tpl/kiwiki/js/wk-data-client.js?v=3"></script>
+    <script src="https://plany.wieik.pk.edu.pl/lib/tpl/kiwiki/js/wk-collision.js?v=4"></script>
+    <script src="https://plany.wieik.pk.edu.pl/lib/tpl/kiwiki/js/wk-requirements.js?v=5"></script>
+    <script src="https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/main.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/locales/pl.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/rrule@2.6.4/dist/es5/rrule.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@fullcalendar/rrule@5.11.3/main.global.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+    <script src="https://unpkg.com/@popperjs/core@2"></script>
+    <script src="https://unpkg.com/tippy.js@6"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@fullcalendar/list@5.11.3/main.global.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+    <script src="https://plany.wieik.pk.edu.pl/lib/tpl/kiwiki/js/plan-page.js?v=37"></script>
 
-        async function loadPlan(id, groupsFromUrl = null) {
-            currentId = id;
-            localStorage.setItem('wieik_last_id', id);
-            document.getElementById('current-path').textContent = id;
-            const contentEl = document.getElementById('content');
-            contentEl.innerHTML = '<div class="status">Pobieranie planu...</div>';
+    <!-- SUPABASE (do logowania na maila) -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
-            try {
-                const res = await fetch('/api/plan?id=' + encodeURIComponent(id));
-                if (!res.ok) throw new Error('Błąd serwera');
-                const html = await res.text();
+    <!-- NASZA LOGIKA ZAPISYWANIA GRUP I LOGOWANIA -->
+    <script>
+        const MySync = (() => {
+            // >>> OPCJONALNE: Wklej swoje klucze z darmowego konta Supabase.com, aby włączyć logowanie na maila <<<
+            const SUPABASE_URL = "";
+            const SUPABASE_ANON_KEY = "";
 
-                const parser = new DOMParser();
-                const doc = parser.parseFromString(html, 'text/html');
-                const mainContent = doc.querySelector('.page.group') || doc.querySelector('#dokuwiki__content') || doc.body;
+            const sb = (SUPABASE_URL && SUPABASE_ANON_KEY)
+                ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+                : null;
 
-                // Usuń zepsute obrazki z względnymi ścieżkami DokuWiki
-                mainContent.querySelectorAll('img').forEach(img => {
-                    const src = img.getAttribute('src') || '';
-                    if (src.startsWith('/')) {
-                        img.src = 'https://plany.wieik.pk.edu.pl' + src;
+            const STORAGE_KEY = "wieik_plus_prefs_v1";
+            let currentUser = null;
+            let isRestoring = false;
+
+            const modes = [
+                { mode: "stac", selectId: "faculty-select", pickerId: "group-filter-stac" },
+                { mode: "nies", selectId: "faculty-select-n", pickerId: "group-filter-nies" },
+                { mode: "pod", selectId: "faculty-select-p", pickerId: "group-filter-pod" }
+            ];
+
+            function setStatus(msg) {
+                document.getElementById("my-save-status").textContent = msg;
+            }
+
+            function loadLocalPrefs() {
+                try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}"); }
+                catch { return {}; }
+            }
+
+            function collectPrefs() {
+                const prefs = loadLocalPrefs();
+                const activeTab = document.querySelector(".wk-schedule-mode.is-active");
+                if (activeTab) prefs.mode = activeTab.dataset.mode;
+
+                prefs.faculties = prefs.faculties || {};
+                prefs.groups = prefs.groups || {};
+
+                modes.forEach(({ mode, selectId, pickerId }) => {
+                    const sel = document.getElementById(selectId);
+                    if (sel) prefs.faculties[mode] = sel.value;
+
+                    const picker = document.getElementById(pickerId);
+                    if (picker) {
+                        const checkboxes = picker.querySelectorAll('.wk-group-options input[type="checkbox"]');
+                        if (checkboxes.length > 0 && sel) {
+                            const checked = Array.from(checkboxes).filter(c => c.checked).map(c => c.value);
+                            prefs.groups[`${mode}:${sel.value}`] = checked;
+                        }
+                    }
+                });
+                return prefs;
+            }
+
+            async function savePrefs() {
+                if (isRestoring) return;
+                const prefs = collectPrefs();
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(prefs));
+                setStatus(currentUser ? "Zapisano w chmurze ✓" : "Zapisano lokalnie ✓");
+
+                if (sb && currentUser) {
+                    await sb.from("user_prefs").upsert({
+                        user_id: currentUser.id,
+                        data: prefs,
+                        updated_at: new Date().toISOString()
+                    });
+                }
+            }
+
+            function applyGroupsForMode(modeObj, prefs) {
+                const sel = document.getElementById(modeObj.selectId);
+                const picker = document.getElementById(modeObj.pickerId);
+                if (!sel || !picker || !prefs.groups) return;
+
+                const savedList = prefs.groups[`${modeObj.mode}:${sel.value}`];
+                if (!Array.isArray(savedList)) return;
+
+                const checkboxes = picker.querySelectorAll('.wk-group-options input[type="checkbox"]');
+                if (checkboxes.length === 0) return;
+
+                isRestoring = true;
+                checkboxes.forEach(cb => {
+                    const shouldCheck = savedList.includes(cb.value);
+                    if (cb.checked !== shouldCheck) {
+                        cb.checked = shouldCheck;
+                        cb.dispatchEvent(new Event("change", { bubbles: true }));
+                    }
+                });
+                setTimeout(() => { isRestoring = false; }, 150);
+            }
+
+            function applyPrefs(prefs) {
+                if (!prefs || Object.keys(prefs).length === 0) return;
+                isRestoring = true;
+
+                // 1. Przywróć zakładkę (Stacjonarne / Niestacjonarne / Podyplomowe)
+                if (prefs.mode) {
+                    const tab = document.querySelector(`.wk-schedule-mode[data-mode="${prefs.mode}"]`);
+                    if (tab && !tab.classList.contains("is-active")) tab.click();
+                }
+
+                // 2. Przywróć wybrany kierunek
+                modes.forEach(m => {
+                    const sel = document.getElementById(m.selectId);
+                    if (sel && prefs.faculties && prefs.faculties[m.mode] && sel.value !== prefs.faculties[m.mode]) {
+                        sel.value = prefs.faculties[m.mode];
+                        sel.dispatchEvent(new Event("change", { bubbles: true }));
                     }
                 });
 
-                contentEl.innerHTML = mainContent.innerHTML;
-                interceptLinks(contentEl);
-                setupGroups(groupsFromUrl);
-            } catch (e) {
-                contentEl.innerHTML = '<div class="status">Nie udało się załadować planu. Spróbuj ponownie.</div>';
+                setTimeout(() => {
+                    isRestoring = false;
+                    modes.forEach(m => applyGroupsForMode(m, prefs));
+                }, 400);
             }
-        }
 
-        function interceptLinks(container) {
-            container.querySelectorAll('a').forEach(a => {
-                const href = a.getAttribute('href');
-                if (!href) return;
-                const match = href.match(/id=([^&]+)/);
-                if (match) {
-                    a.href = '#';
-                    a.addEventListener('click', (e) => {
-                        e.preventDefault();
-                        const newId = decodeURIComponent(match[1]);
-                        window.history.pushState({}, '', '?id=' + encodeURIComponent(newId));
-                        loadPlan(newId);
+            // Obserwuj, kiedy plan-page.js wyrenderuje listę checkboxów grup i od razu je zaznacz
+            function initObservers() {
+                modes.forEach(m => {
+                    const sel = document.getElementById(m.selectId);
+                    if (sel) sel.addEventListener("change", () => setTimeout(savePrefs, 100));
+
+                    const picker = document.getElementById(m.pickerId);
+                    if (!picker) return;
+
+                    picker.addEventListener("change", (e) => {
+                        if (e.target.matches('input[type="checkbox"]')) savePrefs();
                     });
-                }
-            });
-        }
 
-        function setupGroups(groupsFromUrl) {
-            availableGroups = new Set();
-            const cells = document.querySelectorAll('#content td, #content th');
-            cells.forEach(cell => {
-                const matches = cell.innerText.match(groupRegex);
-                if (matches) matches.forEach(m => availableGroups.add(m));
-            });
+                    picker.addEventListener("click", (e) => {
+                        if (e.target.matches('[data-action="all"], [data-action="none"]')) {
+                            setTimeout(savePrefs, 100);
+                        }
+                    });
 
-            const saved = JSON.parse(localStorage.getItem(getStorageKey(currentId)) || '{}');
-            selectedGroups = new Set(groupsFromUrl || saved.groups || []);
-            selectedGroups.forEach(g => availableGroups.add(g));
-            document.getElementById('hide-others').checked = saved.hideOthers ?? true;
+                    const optionsEl = picker.querySelector(".wk-group-options");
+                    if (optionsEl) {
+                        const obs = new MutationObserver(() => {
+                            const prefs = loadLocalPrefs();
+                            applyGroupsForMode(m, prefs);
+                        });
+                        obs.observe(optionsEl, { childList: true });
+                    }
+                });
 
-            const controls = document.getElementById('controls');
-            if (availableGroups.size > 0 || document.querySelectorAll('#content table').length > 0) {
-                controls.style.display = 'block';
-                renderChips();
-                saveAndApply();
-            } else {
-                controls.style.display = 'none';
+                document.querySelectorAll(".wk-schedule-mode").forEach(tab => {
+                    tab.addEventListener("click", () => setTimeout(savePrefs, 100));
+                });
             }
-        }
 
-        function renderChips() {
-            const list = document.getElementById('groups-list');
-            list.innerHTML = '';
-            Array.from(availableGroups).sort().forEach(group => {
-                const chip = document.createElement('div');
-                chip.className = 'group-chip' + (selectedGroups.has(group) ? ' active' : '');
-                chip.textContent = group;
-                chip.onclick = () => {
-                    if (selectedGroups.has(group)) selectedGroups.delete(group);
-                    else selectedGroups.add(group);
-                    renderChips();
-                    saveAndApply();
-                };
-                list.appendChild(chip);
-            });
-        }
-
-        function addCustomGroup() {
-            const input = document.getElementById('custom-group');
-            const val = input.value.trim();
-            if (!val) return;
-            availableGroups.add(val);
-            selectedGroups.add(val);
-            input.value = '';
-            renderChips();
-            saveAndApply();
-        }
-
-        function saveAndApply() {
-            const hideOthers = document.getElementById('hide-others').checked;
-            const groupsArr = Array.from(selectedGroups);
-
-            localStorage.setItem(getStorageKey(currentId), JSON.stringify({
-                groups: groupsArr,
-                hideOthers
-            }));
-
-            const cells = document.querySelectorAll('#content table td');
-            cells.forEach(cell => {
-                const text = cell.innerText;
-                if (!text.trim() || /^\d{1,2}:\d{2}/.test(text.trim())) return;
-
-                if (groupsArr.length === 0) {
-                    cell.style.opacity = '1';
-                    cell.style.backgroundColor = '';
-                    cell.style.boxShadow = '';
-                    return;
+            // Logowanie / Rejestracja (Supabase)
+            async function updateAuthUI(user) {
+                currentUser = user;
+                document.getElementById("my-auth-logged-out").style.display = user ? "none" : "flex";
+                document.getElementById("my-auth-logged-in").style.display = user ? "flex" : "none";
+                if (user) {
+                    document.getElementById("my-user-email").textContent = user.email;
+                    setStatus("Zalogowano ✓");
+                    const { data } = await sb.from("user_prefs").select("data").eq("user_id", user.id).single();
+                    if (data && data.data) {
+                        localStorage.setItem(STORAGE_KEY, JSON.stringify(data.data));
+                        applyPrefs(data.data);
+                    }
                 }
-
-                const hasSelected = groupsArr.some(g => text.includes(g));
-                const hasAnyGroup = groupRegex.test(text);
-
-                if (hasSelected) {
-                    cell.style.opacity = '1';
-                    cell.style.backgroundColor = '#dcfce7';
-                    cell.style.boxShadow = 'inset 0 0 0 2px #16a34a';
-                } else if (hasAnyGroup) {
-                    cell.style.backgroundColor = '';
-                    cell.style.boxShadow = '';
-                    cell.style.opacity = hideOthers ? '0.18' : '1';
-                }
-            });
-        }
-
-        function copyShareLink() {
-            const params = new URLSearchParams();
-            params.set('id', currentId);
-            if (selectedGroups.size > 0) {
-                params.set('g', Array.from(selectedGroups).join(','));
             }
-            const shareUrl = window.location.origin + window.location.pathname + '?' + params.toString();
-            navigator.clipboard.writeText(shareUrl).then(() => {
-                alert('Skopiowano link:\n' + shareUrl);
-            });
-        }
 
-        const urlParams = new URLSearchParams(window.location.search);
-        const startId = urlParams.get('id') || localStorage.getItem('wieik_last_id') || 'start:plany';
-        const urlGroups = urlParams.get('g') ? urlParams.get('g').split(',').filter(Boolean) : null;
-        loadPlan(startId, urlGroups);
+            async function login() {
+                if (!sb) return alert("Logowanie w chmurze wymaga wklejenia kluczy Supabase w pliku index.html. Zapis lokalny w przeglądarce już działa!");
+                const email = document.getElementById("my-email").value.trim();
+                const password = document.getElementById("my-password").value;
+                const { data, error } = await sb.auth.signInWithPassword({ email, password });
+                if (error) return alert("Błąd logowania: " + error.message);
+                updateAuthUI(data.user);
+            }
+
+            async function register() {
+                if (!sb) return alert("Logowanie w chmurze wymaga wklejenia kluczy Supabase w pliku index.html.");
+                const email = document.getElementById("my-email").value.trim();
+                const password = document.getElementById("my-password").value;
+                const { data, error } = await sb.auth.signUp({ email, password });
+                if (error) return alert("Błąd rejestracji: " + error.message);
+                alert("Konto utworzone! Możesz się teraz zalogować.");
+                if (data.user) updateAuthUI(data.user);
+            }
+
+            async function logout() {
+                if (sb) await sb.auth.signOut();
+                updateAuthUI(null);
+                setStatus("Wylogowano (zapis lokalny)");
+            }
+
+            window.addEventListener("load", async () => {
+                initObservers();
+                if (sb) {
+                    const { data } = await sb.auth.getUser();
+                    if (data?.user) await updateAuthUI(data.user);
+                }
+                setTimeout(() => applyPrefs(loadLocalPrefs()), 500);
+            });
+
+            return { login, register, logout };
+        })();
     </script>
 </body>
 
