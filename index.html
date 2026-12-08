@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>Plany WIEiK PK (Zapisywanie grup)</title>
+    <title>Plany WIEiK PK</title>
 
     <!-- Oryginalne style WIEiK + FullCalendar -->
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/main.min.css">
@@ -17,7 +17,6 @@
             font-family: system-ui, -apple-system, sans-serif;
         }
 
-        /* Nasz pasek konta i zapisu na samej górze */
         .my-auth-bar {
             background: #111827;
             color: #f9fafb;
@@ -74,7 +73,7 @@
 
 <body id="kiwiki" class="darkmode">
 
-    <!-- NASZ PASEK ZAPISU I LOGOWANIA -->
+    <!-- PASEK ZAPISU I LOGOWANIA -->
     <div class="my-auth-bar">
         <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
             <strong>Plan WIEiK+</strong>
@@ -92,7 +91,7 @@
         </div>
     </div>
 
-    <!-- ORYGINALNA STRONA WIEiK -->
+    <!-- HARMONOGRAM WIEiK (TYLKO STACJONARNE I NIESTACJONARNE) -->
     <div class="wk-plan-page">
         <div id="plan-viewport">
             <main id="plan-wrapper">
@@ -106,29 +105,12 @@
                     </a>
                 </div>
 
-                <nav class="wk-main-tabs tab-container" role="tablist" aria-label="Główne sekcje">
-                    <div class="wk-main-tab tab active is-active" data-panel="schedule" role="tab" tabindex="0"
-                        aria-selected="true">Harmonogram</div>
-                    <div class="wk-main-tab tab" data-panel="instructors" role="tab" tabindex="0" aria-selected="false">
-                        Wykładowcy</div>
-                    <div class="wk-main-tab tab" data-panel="rooms" role="tab" tabindex="0" aria-selected="false">Sale
-                    </div>
-                    <div class="wk-main-tab tab" data-panel="info" role="tab" tabindex="0" aria-selected="false">
-                        Informacje</div>
-                </nav>
-
                 <section id="wk-panel-schedule" class="wk-main-panel is-active" data-panel="schedule" role="tabpanel">
                     <div class="wk-schedule-modes sub-tab-container" role="tablist" aria-label="Rodzaj studiów">
                         <div class="wk-schedule-mode sub-tab active is-active" data-mode="stac" role="tab" tabindex="0"
                             aria-selected="true">Stacjonarne</div>
                         <div class="wk-schedule-mode sub-tab" data-mode="nies" role="tab" tabindex="0"
                             aria-selected="false">Niestacjonarne</div>
-                        <div class="wk-schedule-mode sub-tab" data-mode="pod" role="tab" tabindex="0"
-                            aria-selected="false">Podyplomowe</div>
-                        <div class="wk-schedule-mode sub-tab" data-mode="erasmus" role="tab" tabindex="0"
-                            aria-selected="false">Erasmus</div>
-                        <div class="wk-schedule-mode sub-tab" data-mode="kons" role="tab" tabindex="0"
-                            aria-selected="false">Konsultacje</div>
                     </div>
 
                     <div id="wk-schedule-stac" class="wk-schedule-panel is-active" data-mode="stac">
@@ -253,135 +235,6 @@
                             <div id="n-grid-kierunek" class="grid-container"></div>
                         </div>
                     </div>
-
-                    <div id="wk-schedule-pod" class="wk-schedule-panel" data-mode="pod" hidden>
-                        <div class="wk-section-title">
-                            <div>
-                                <span class="wk-eyebrow">Studia podyplomowe</span>
-                                <h2>Harmonogram zajęć</h2>
-                            </div>
-                        </div>
-
-                        <div class="wk-filter-card">
-                            <label class="wk-field wk-field-faculty">
-                                <span>Studia podyplomowe</span>
-                                <select id="faculty-select-p">
-                                    <option value="pBIKIKSP" selected>Bezpieczeństwo infrastruktury krytycznej i
-                                        kluczowej w zakresie systemów przemysłowych</option>
-                                    <option value="pWRdETS">Współczesne rozwiązania dla elektrycznego transportu
-                                        szynowego</option>
-                                    <option value="pCITS">Cyberbezpieczeństwo infrastruktury transportu szynowego
-                                    </option>
-                                    <option value="pPWSI">Projektowanie i wdrażanie systemów sztucznej inteligencji
-                                    </option>
-                                </select>
-                            </label>
-                            <div class="wk-field wk-field-groups">
-                                <span>Grupy</span>
-                                <div id="group-filter-pod" class="wk-group-picker" data-empty-label="Nie wybrano grup">
-                                    <button type="button" class="wk-group-trigger" aria-expanded="false"
-                                        aria-haspopup="true">
-                                        <span class="wk-group-trigger-label">Grupy</span>
-                                        <span class="wk-group-trigger-value">Wszystkie grupy</span>
-                                        <span class="wk-group-trigger-arrow" aria-hidden="true">⌄</span>
-                                    </button>
-                                    <div class="wk-group-menu" hidden>
-                                        <div class="wk-group-menu-head">
-                                            <div>
-                                                <strong>Wybierz grupy</strong>
-                                                <small>Możesz zaznaczyć kilka pozycji.</small>
-                                            </div>
-                                            <button type="button" class="wk-group-close" aria-label="Zamknij">×</button>
-                                        </div>
-                                        <div class="wk-group-actions">
-                                            <button type="button" data-action="all">Wszystkie</button>
-                                            <button type="button" data-action="none">Wyczyść</button>
-                                        </div>
-                                        <div class="wk-group-options" role="group" aria-label="Dostępne grupy"></div>
-                                    </div>
-                                    <div class="wk-group-chips" aria-live="polite"></div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div id="calendar-kierunek-p" class="wk-calendar"></div>
-                        <div id="hours-summary-pod" class="hours-summary" hidden></div>
-                        <div id="n-table-host-kierunek-p" class="scroll-container" style="display:none;">
-                            <div id="n-grid-kierunek-p" class="grid-container"></div>
-                        </div>
-                    </div>
-
-                    <div id="wk-schedule-erasmus" class="wk-schedule-panel" data-mode="erasmus" hidden>
-                        <div class="wk-section-title">
-                            <div><span class="wk-eyebrow">Program Erasmus</span>
-                                <h2>Harmonogram zajęć</h2>
-                            </div>
-                        </div>
-                        <input type="hidden" id="faculty-select-e" value="Erasmus">
-                        <div id="calendar-kierunek-e" class="wk-calendar"></div>
-                    </div>
-
-                    <div id="wk-schedule-kons" class="wk-schedule-panel" data-mode="kons" hidden>
-                        <div class="wk-section-title">
-                            <div><span class="wk-eyebrow">Konsultacje pracowników</span>
-                                <h2>Harmonogram konsultacji</h2>
-                            </div>
-                        </div>
-                        <input type="hidden" id="faculty-select-k" value="Konsultacje">
-                        <div id="calendar-konsultacje" class="wk-calendar"></div>
-                    </div>
-                </section>
-
-                <section id="wk-panel-instructors" class="wk-main-panel" data-panel="instructors" role="tabpanel"
-                    hidden>
-                    <div class="wk-section-title wk-section-title-split">
-                        <div><span class="wk-eyebrow">Poniedziałek–niedziela</span>
-                            <h2>Harmonogram wykładowcy</h2>
-                        </div>
-                    </div>
-                    <div class="wk-filter-card wk-filter-card-single">
-                        <label class="wk-field">
-                            <span>Wykładowca</span>
-                            <select id="instructor-select">
-                                <option value="Wszystkie">Wszyscy wykładowcy</option>
-                            </select>
-                        </label>
-                    </div>
-                    <div id="calendar-instructor" class="wk-calendar"></div>
-                </section>
-
-                <section id="wk-panel-rooms" class="wk-main-panel" data-panel="rooms" role="tabpanel" hidden>
-                    <div class="wk-section-title wk-section-title-split">
-                        <div><span class="wk-eyebrow">Poniedziałek–niedziela</span>
-                            <h2>Harmonogram sali</h2>
-                        </div>
-                    </div>
-                    <div class="wk-filter-card wk-filter-card-single">
-                        <label class="wk-field">
-                            <span>Sala</span>
-                            <select id="room-select">
-                                <option value="Wszystkie">Wszystkie sale</option>
-                            </select>
-                        </label>
-                    </div>
-                    <div id="calendar-sala" class="wk-calendar"></div>
-                </section>
-
-                <section id="wk-panel-info" class="wk-main-panel" data-panel="info" role="tabpanel" hidden>
-                    <div class="wk-section-title">
-                        <div><span class="wk-eyebrow">Pomoc i kontakt</span>
-                            <h2>Informacje</h2>
-                        </div>
-                    </div>
-                    <div class="wk-info-visual">
-                        <h3>Podział grup</h3>
-                        <img src="https://plany.wieik.pk.edu.pl/lib/tpl/kiwiki/images/podzial.png" alt="Podział grup">
-                    </div>
-                    <div class="wk-info-visual">
-                        <h3>Schemat wpisu w planie zajęć</h3>
-                        <img src="https://plany.wieik.pk.edu.pl/lib/tpl/kiwiki/images/przyklad.png"
-                            alt="Schemat elementów wpisu w planie">
-                    </div>
                 </section>
 
                 <div id="export-bar" class="wk-export-bar">
@@ -422,28 +275,23 @@
     <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
     <script src="https://plany.wieik.pk.edu.pl/lib/tpl/kiwiki/js/plan-page.js?v=37"></script>
 
-    <!-- SUPABASE (do logowania na maila) -->
+    <!-- SUPABASE -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
-    <!-- NASZA LOGIKA ZAPISYWANIA GRUP I LOGOWANIA -->
+    <!-- LOGIKA ZAPISYWANIA GRUP I LOGOWANIA -->
     <script>
         const MySync = (() => {
-            // >>> OPCJONALNE: Wklej swoje klucze z darmowego konta Supabase.com, aby włączyć logowanie na maila <<<
             const SUPABASE_URL = "https://sefrzpcycdmizivugalr.supabase.co";
             const SUPABASE_ANON_KEY = "sb_publishable_SQxhnMyCd6hvc9MgY_ePNA_1EvDMf18";
 
-            const sb = (SUPABASE_URL && SUPABASE_ANON_KEY)
-                ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
-                : null;
-
+            const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
             const STORAGE_KEY = "wieik_plus_prefs_v1";
             let currentUser = null;
             let isRestoring = false;
 
             const modes = [
                 { mode: "stac", selectId: "faculty-select", pickerId: "group-filter-stac" },
-                { mode: "nies", selectId: "faculty-select-n", pickerId: "group-filter-nies" },
-                { mode: "pod", selectId: "faculty-select-p", pickerId: "group-filter-pod" }
+                { mode: "nies", selectId: "faculty-select-n", pickerId: "group-filter-nies" }
             ];
 
             function setStatus(msg) {
@@ -485,7 +333,7 @@
                 localStorage.setItem(STORAGE_KEY, JSON.stringify(prefs));
                 setStatus(currentUser ? "Zapisano w chmurze ✓" : "Zapisano lokalnie ✓");
 
-                if (sb && currentUser) {
+                if (currentUser) {
                     await sb.from("user_prefs").upsert({
                         user_id: currentUser.id,
                         data: prefs,
@@ -520,13 +368,11 @@
                 if (!prefs || Object.keys(prefs).length === 0) return;
                 isRestoring = true;
 
-                // 1. Przywróć zakładkę (Stacjonarne / Niestacjonarne / Podyplomowe)
                 if (prefs.mode) {
                     const tab = document.querySelector(`.wk-schedule-mode[data-mode="${prefs.mode}"]`);
                     if (tab && !tab.classList.contains("is-active")) tab.click();
                 }
 
-                // 2. Przywróć wybrany kierunek
                 modes.forEach(m => {
                     const sel = document.getElementById(m.selectId);
                     if (sel && prefs.faculties && prefs.faculties[m.mode] && sel.value !== prefs.faculties[m.mode]) {
@@ -541,7 +387,6 @@
                 }, 400);
             }
 
-            // Obserwuj, kiedy plan-page.js wyrenderuje listę checkboxów grup i od razu je zaznacz
             function initObservers() {
                 modes.forEach(m => {
                     const sel = document.getElementById(m.selectId);
@@ -575,7 +420,6 @@
                 });
             }
 
-            // Logowanie / Rejestracja (Supabase)
             async function updateAuthUI(user) {
                 currentUser = user;
                 document.getElementById("my-auth-logged-out").style.display = user ? "none" : "flex";
@@ -592,7 +436,6 @@
             }
 
             async function login() {
-                if (!sb) return alert("Logowanie w chmurze wymaga wklejenia kluczy Supabase w pliku index.html. Zapis lokalny w przeglądarce już działa!");
                 const email = document.getElementById("my-email").value.trim();
                 const password = document.getElementById("my-password").value;
                 const { data, error } = await sb.auth.signInWithPassword({ email, password });
@@ -601,7 +444,6 @@
             }
 
             async function register() {
-                if (!sb) return alert("Logowanie w chmurze wymaga wklejenia kluczy Supabase w pliku index.html.");
                 const email = document.getElementById("my-email").value.trim();
                 const password = document.getElementById("my-password").value;
                 const { data, error } = await sb.auth.signUp({ email, password });
@@ -611,17 +453,15 @@
             }
 
             async function logout() {
-                if (sb) await sb.auth.signOut();
+                await sb.auth.signOut();
                 updateAuthUI(null);
                 setStatus("Wylogowano (zapis lokalny)");
             }
 
             window.addEventListener("load", async () => {
                 initObservers();
-                if (sb) {
-                    const { data } = await sb.auth.getUser();
-                    if (data?.user) await updateAuthUI(data.user);
-                }
+                const { data } = await sb.auth.getUser();
+                if (data?.user) await updateAuthUI(data.user);
                 setTimeout(() => applyPrefs(loadLocalPrefs()), 500);
             });
 
