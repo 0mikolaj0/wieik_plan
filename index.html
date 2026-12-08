@@ -17,6 +17,12 @@
             font-family: system-ui, -apple-system, sans-serif;
         }
 
+        /* Ukrycie niepotrzebnych zakładek (zostają w DOM, żeby plan-page.js nie sypał błędami) */
+        .my-hidden {
+            display: none !important;
+        }
+
+        /* Pasek logowania i zapisu */
         .my-auth-bar {
             background: #111827;
             color: #f9fafb;
@@ -69,6 +75,7 @@
             background: #374151;
         }
 
+        /* Fix na menu grup – zawsze na wierzchu i wyśrodkowane */
         .wk-filter-card,
         .wk-field-groups,
         .wk-group-picker {
@@ -119,7 +126,7 @@
         </div>
     </div>
 
-    <!-- HARMONOGRAM WIEiK (TYLKO STACJONARNE I NIESTACJONARNE) -->
+    <!-- HARMONOGRAM WIEiK -->
     <div class="wk-plan-page">
         <div id="plan-viewport">
             <main id="plan-wrapper">
@@ -133,14 +140,33 @@
                     </a>
                 </div>
 
+                <!-- Ukryte główne zakładki (wymagane przez plan-page.js) -->
+                <nav class="wk-main-tabs tab-container my-hidden" role="tablist">
+                    <div class="wk-main-tab tab active is-active" data-panel="schedule" role="tab" tabindex="0"
+                        aria-selected="true">Harmonogram</div>
+                    <div class="wk-main-tab tab" data-panel="instructors" role="tab" tabindex="0" aria-selected="false">
+                        Wykładowcy</div>
+                    <div class="wk-main-tab tab" data-panel="rooms" role="tab" tabindex="0" aria-selected="false">Sale
+                    </div>
+                    <div class="wk-main-tab tab" data-panel="info" role="tab" tabindex="0" aria-selected="false">
+                        Informacje</div>
+                </nav>
+
                 <section id="wk-panel-schedule" class="wk-main-panel is-active" data-panel="schedule" role="tabpanel">
                     <div class="wk-schedule-modes sub-tab-container" role="tablist" aria-label="Rodzaj studiów">
                         <div class="wk-schedule-mode sub-tab active is-active" data-mode="stac" role="tab" tabindex="0"
                             aria-selected="true">Stacjonarne</div>
                         <div class="wk-schedule-mode sub-tab" data-mode="nies" role="tab" tabindex="0"
                             aria-selected="false">Niestacjonarne</div>
+                        <div class="wk-schedule-mode sub-tab my-hidden" data-mode="pod" role="tab" tabindex="0"
+                            aria-selected="false">Podyplomowe</div>
+                        <div class="wk-schedule-mode sub-tab my-hidden" data-mode="erasmus" role="tab" tabindex="0"
+                            aria-selected="false">Erasmus</div>
+                        <div class="wk-schedule-mode sub-tab my-hidden" data-mode="kons" role="tab" tabindex="0"
+                            aria-selected="false">Konsultacje</div>
                     </div>
 
+                    <!-- STACJONARNE -->
                     <div id="wk-schedule-stac" class="wk-schedule-panel is-active" data-mode="stac">
                         <div class="wk-section-title">
                             <div>
@@ -201,6 +227,7 @@
                         <div id="hours-summary-stac" class="hours-summary" hidden></div>
                     </div>
 
+                    <!-- NIESTACJONARNE -->
                     <div id="wk-schedule-nies" class="wk-schedule-panel" data-mode="nies" hidden>
                         <div class="wk-section-title">
                             <div>
@@ -263,7 +290,74 @@
                             <div id="n-grid-kierunek" class="grid-container"></div>
                         </div>
                     </div>
+
+                    <!-- UKRYTE PANELE WYMAGANE PRZEZ plan-page.js -->
+                    <div id="wk-schedule-pod" class="wk-schedule-panel my-hidden" data-mode="pod" hidden>
+                        <select id="faculty-select-p">
+                            <option value="pBIKIKSP" selected>pBIKIKSP</option>
+                        </select>
+                        <div id="group-filter-pod" class="wk-group-picker">
+                            <button type="button" class="wk-group-trigger"><span
+                                    class="wk-group-trigger-value"></span></button>
+                            <div class="wk-group-menu" hidden>
+                                <div class="wk-group-options"></div>
+                            </div>
+                            <div class="wk-group-chips"></div>
+                        </div>
+                        <div id="calendar-kierunek-p" class="wk-calendar"></div>
+                        <div id="hours-summary-pod" class="hours-summary" hidden></div>
+                        <div id="n-table-host-kierunek-p" style="display:none;">
+                            <div id="n-grid-kierunek-p"></div>
+                        </div>
+                    </div>
+
+                    <div id="wk-schedule-erasmus" class="wk-schedule-panel my-hidden" data-mode="erasmus" hidden>
+                        <input type="hidden" id="faculty-select-e" value="Erasmus">
+                        <div id="calendar-kierunek-e" class="wk-calendar"></div>
+                    </div>
+
+                    <div id="wk-schedule-kons" class="wk-schedule-panel my-hidden" data-mode="kons" hidden>
+                        <input type="hidden" id="faculty-select-k" value="Konsultacje">
+                        <div id="calendar-konsultacje" class="wk-calendar"></div>
+                    </div>
                 </section>
+
+                <section id="wk-panel-instructors" class="wk-main-panel my-hidden" data-panel="instructors" hidden>
+                    <select id="instructor-select">
+                        <option value="Wszystkie">Wszyscy</option>
+                    </select>
+                    <div id="calendar-instructor" class="wk-calendar"></div>
+                    <section id="instructor-hours-card" hidden>
+                        <button type="button" id="instructor-hours-download"></button>
+                        <input type="date" id="instructor-hours-start">
+                        <input type="date" id="instructor-hours-end">
+                        <input type="text" id="instructor-hours-year" value="2026/2027">
+                        <select id="instructor-hours-semester">
+                            <option value="zimowym" selected>zimowy</option>
+                        </select>
+                        <input type="number" id="instructor-hours-pensum">
+                        <input type="number" id="instructor-hours-engineering" value="0">
+                        <input type="number" id="instructor-hours-master" value="0">
+                        <div id="instructor-hours-status"></div>
+                        <table>
+                            <tbody id="instructor-hours-body"></tbody>
+                            <tfoot>
+                                <tr>
+                                    <th id="instructor-hours-total">0</th>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </section>
+                </section>
+
+                <section id="wk-panel-rooms" class="wk-main-panel my-hidden" data-panel="rooms" hidden>
+                    <select id="room-select">
+                        <option value="Wszystkie">Wszystkie</option>
+                    </select>
+                    <div id="calendar-sala" class="wk-calendar"></div>
+                </section>
+
+                <section id="wk-panel-info" class="wk-main-panel my-hidden" data-panel="info" hidden></section>
 
                 <div id="export-bar" class="wk-export-bar">
                     <div>
@@ -306,7 +400,7 @@
     <!-- SUPABASE -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
-    <!-- LOGIKA ZAPISYWANIA GRUP I LOGOWANIA -->
+    <!-- LOGIKA ZAPISYWANIA GRUP, MENU I LOGOWANIA -->
     <script>
         const MySync = (() => {
             const SUPABASE_URL = "https://sefrzpcycdmizivugalr.supabase.co";
@@ -448,44 +542,6 @@
                 });
             }
 
-            async function updateAuthUI(user) {
-                currentUser = user;
-                document.getElementById("my-auth-logged-out").style.display = user ? "none" : "flex";
-                document.getElementById("my-auth-logged-in").style.display = user ? "flex" : "none";
-                if (user) {
-                    document.getElementById("my-user-email").textContent = user.email;
-                    setStatus("Zalogowano ✓");
-                    const { data } = await sb.from("user_prefs").select("data").eq("user_id", user.id).single();
-                    if (data && data.data) {
-                        localStorage.setItem(STORAGE_KEY, JSON.stringify(data.data));
-                        applyPrefs(data.data);
-                    }
-                }
-            }
-
-            async function login() {
-                const email = document.getElementById("my-email").value.trim();
-                const password = document.getElementById("my-password").value;
-                const { data, error } = await sb.auth.signInWithPassword({ email, password });
-                if (error) return alert("Błąd logowania: " + error.message);
-                updateAuthUI(data.user);
-            }
-
-            async function register() {
-                const email = document.getElementById("my-email").value.trim();
-                const password = document.getElementById("my-password").value;
-                const { data, error } = await sb.auth.signUp({ email, password });
-                if (error) return alert("Błąd rejestracji: " + error.message);
-                alert("Konto utworzone! Możesz się teraz zalogować.");
-                if (data.user) updateAuthUI(data.user);
-            }
-
-            async function logout() {
-                await sb.auth.signOut();
-                updateAuthUI(null);
-                setStatus("Wylogowano (zapis lokalny)");
-            }
-
             function initGroupMenuFix() {
                 const backdrop = document.createElement("div");
                 backdrop.className = "my-menu-backdrop";
@@ -529,6 +585,44 @@
                 document.addEventListener("keydown", (e) => {
                     if (e.key === "Escape") closeAllMenus();
                 });
+            }
+
+            async function updateAuthUI(user) {
+                currentUser = user;
+                document.getElementById("my-auth-logged-out").style.display = user ? "none" : "flex";
+                document.getElementById("my-auth-logged-in").style.display = user ? "flex" : "none";
+                if (user) {
+                    document.getElementById("my-user-email").textContent = user.email;
+                    setStatus("Zalogowano ✓");
+                    const { data } = await sb.from("user_prefs").select("data").eq("user_id", user.id).single();
+                    if (data && data.data) {
+                        localStorage.setItem(STORAGE_KEY, JSON.stringify(data.data));
+                        applyPrefs(data.data);
+                    }
+                }
+            }
+
+            async function login() {
+                const email = document.getElementById("my-email").value.trim();
+                const password = document.getElementById("my-password").value;
+                const { data, error } = await sb.auth.signInWithPassword({ email, password });
+                if (error) return alert("Błąd logowania: " + error.message);
+                updateAuthUI(data.user);
+            }
+
+            async function register() {
+                const email = document.getElementById("my-email").value.trim();
+                const password = document.getElementById("my-password").value;
+                const { data, error } = await sb.auth.signUp({ email, password });
+                if (error) return alert("Błąd rejestracji: " + error.message);
+                alert("Konto utworzone! Możesz się teraz zalogować.");
+                if (data.user) updateAuthUI(data.user);
+            }
+
+            async function logout() {
+                await sb.auth.signOut();
+                updateAuthUI(null);
+                setStatus("Wylogowano (zapis lokalny)");
             }
 
             window.addEventListener("load", async () => {
