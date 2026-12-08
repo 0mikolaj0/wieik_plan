@@ -17,8 +17,16 @@
             font-family: system-ui, -apple-system, sans-serif;
         }
 
-        /* Ukrycie niepotrzebnych zakładek (zostają w DOM, żeby plan-page.js nie sypał błędami) */
-        .my-hidden {
+        body#kiwiki .wk-main-tabs,
+        body#kiwiki .wk-schedule-mode[data-mode="pod"],
+        body#kiwiki .wk-schedule-mode[data-mode="erasmus"],
+        body#kiwiki .wk-schedule-mode[data-mode="kons"],
+        body#kiwiki #wk-schedule-pod,
+        body#kiwiki #wk-schedule-erasmus,
+        body#kiwiki #wk-schedule-kons,
+        body#kiwiki #wk-panel-instructors,
+        body#kiwiki #wk-panel-rooms,
+        body#kiwiki #wk-panel-info {
             display: none !important;
         }
 
