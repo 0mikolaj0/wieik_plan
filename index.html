@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="pl">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Plan WIEiK PK</title>
+    <style>
+        :root {
+            --bg: #0f172a;
+            --card: #1e293b;
+            --text: #f8fafc;
+            --muted: #94a3b8;
+            --accent: #22c55e;
+            --border: #334155;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            font-family: system-ui, -apple-system, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            padding: 12px;
+        }
+
+        .topbar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            align-items: center;
+            justify-content: space-between;
+            background: var(--card);
+            padding: 12px;
+            border-radius: 10px;
+            border: 1px solid var(--border);
+            margin-bottom: 12px;
+        }
+
+        button {
+            background: #3b82f6;
+            color: white;
+            border: none;
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-weight: 600;
+            cursor: pointer;
+            font-size: 13px;
+        }
+
+        button.secondary {
+            background: #475569;
+        }
+
+        button:active {
+            opacity: 0.85;
+        }
+
+        .controls {
+            background: var(--card);
+            padding: 12px;
+            border-radius: 10px;
+            border: 1px solid var(--border);
+            margin-bottom: 12px;
+            display: none;
+        }
+
+        .groups-grid {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 10px;
+        }
+
+        .group-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: #0f172a;
+            border: 1px solid var(--border);
+            padding: 6px 10px;
+            border-radius: 20px;
+            font-size: 13px;
+            cursor: pointer;
+            user-select: none;
+        }
+
+        .group-chip.active {
+            background: rgba(34, 197, 94, 0.2);
+            border-color: var(--accent);
+            color: #86efac;
+        }
+
+        .manual-add {
+            margin-top: 10px;
+            display: flex;
+            gap: 6px;
+        }
+
+        .manual-add input {
+            background: #0f172a;
+            border: 1px solid var(--border);
+            color: white;
+            padding: 6px 10px;
+            border-radius: 6px;
+            font-size: 13px;
+            width: 160px;
+        }
+
+        .content-wrapper {
+            background: #ffffff;
+            color: #111827;
+            padding: 12px;
+            border-radius: 10px;
+            overflow-x: auto;
+            /* Płynne przewijanie szerokich tabel na telefonie */
+        }
+
+        .content-wrapper a {
+            color: #2563eb;
+        }
+
+        .content-wrapper table {
+            border-collapse: collapse;
+            width: 100%;
+            font-size: 13px;
+        }
+
+        .content-wrapper th,
+        .content-wrapper td {
+            border: 1px solid #cbd5e1;
+            padding: 6px;
+            vertical-align: top;
+        }
+
+        .status {
+            color: var(--muted);
+            font-size: 14px;
+            padding: 20px;
+            text-align: center;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="topbar">
+        <div>
+            <strong>📅 Plan WIEiK PK</strong>
+            <div id="current-path" style="font-size: 11px; color: var(--muted);">start:plany</div>
+        </div>
+        <div style="display: flex; gap: 6px;">
+            <button class="secondary" onclick="loadPlan('start:plany')">🏠 Start</button>
+            <button onclick="copyShareLink()">🔗 Udostępnij</button>
+        </div>
+    </div>
+
+    <div id="controls" class="controls">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+            <strong>Twoje grupy (zapisują się automatycznie):</strong>
+            <label style="font-size: 13px; cursor: pointer;">
+                <input type="checkbox" id="hide-others" checked onchange="saveAndApply()" />
+                Wyszarz inne grupy
+            </label>
+        </div>
+        <div id="groups-list" class="groups-grid"></div>
+        <div class="manual-add">
+            <input type="text" id="custom-group" placeholder="Brak grupy? Wpisz np. L02" />
+            <button class="secondary" onclick="addCustomGroup()">+ Dodaj</button>
+        </div>
+    </div>
+
+    <div id="content" class="content-wrapper">
+        <div class="status">Ładowanie planu...</div>
+    </div>
+
+    <script>
+        const groupRegex = /\b([1-9][0-9][A-Z][1-9]|[LCPSW]0?[1-9])\b/g;
+        let currentId = 'start:plany';
+        let selectedGroups = new Set();
+        let availableGroups = new Set();
+
+        function getStorageKey(id) {
+            return 'wieik_saved_' + id;
+        }
+
+        async function loadPlan(id, groupsFromUrl = null) {
+            currentId = id;
+            localStorage.setItem('wieik_last_id', id);
+            document.getElementById('current-path').textContent = id;
+            const contentEl = document.getElementById('content');
+            contentEl.innerHTML = '<div class="status">Pobieranie planu z PK...</div>';
+
+            try {
+                const res = await fetch('/api/plan?id=' + encodeURIComponent(id));
+                if (!res.ok) throw new Error('Błąd serwera');
+                const html = await res.text();
+
+                const parser = new DOMParser();
+                const doc = parser.parseFromString(html, 'text/html');
+                // Wyciągamy samą treść planu z DokuWiki (bez zbędnych pasków bocznych)
+                const mainContent = doc.querySelector('.page.group') || doc.querySelector('#dokuwiki__content') || doc.body;
+
+                contentEl.innerHTML = mainContent.innerHTML;
+                interceptLinks(contentEl);
+                setupGroups(groupsFromUrl);
+            } catch (e) {
+                contentEl.innerHTML = '<div class="status">Nie udało się załadować planu. Spróbuj ponownie.</div>';
+            }
+        }
+
+        // Przechwytuje kliknięcia w linki kierunków, żeby nie wychodzić z naszej strony
+        function interceptLinks(container) {
+            container.querySelectorAll('a').forEach(a => {
+                const href = a.getAttribute('href');
+                if (!href) return;
+                const match = href.match(/id=([^&]+)/);
+                if (match) {
+                    a.href = '#';
+                    a.addEventListener('click', (e) => {
+                        e.preventDefault();
+                        const newId = decodeURIComponent(match[1]);
+                        window.history.pushState({}, '', '?id=' + encodeURIComponent(newId));
+                        loadPlan(newId);
+                    });
+                }
+            });
+        }
+
+        function setupGroups(groupsFromUrl) {
+            availableGroups = new Set();
+            const cells = document.querySelectorAll('#content td, #content th');
+            cells.forEach(cell => {
+                const matches = cell.innerText.match(groupRegex);
+                if (matches) matches.forEach(m => availableGroups.add(m));
+            });
+
+            const saved = JSON.parse(localStorage.getItem(getStorageKey(currentId)) || '{}');
+
+            if (groupsFromUrl) {
+                selectedGroups = new Set(groupsFromUrl);
+            } else {
+                selectedGroups = new Set(saved.groups || []);
+            }
+
+            // Dodaj ewentualne ręcznie wpisane grupy do listy dostępnych
+            selectedGroups.forEach(g => availableGroups.add(g));
+            document.getElementById('hide-others').checked = saved.hideOthers ?? true;
+
+            const controls = document.getElementById('controls');
+            if (availableGroups.size > 0 || document.querySelectorAll('#content table').length > 0) {
+                controls.style.display = 'block';
+                renderChips();
+                saveAndApply();
+            } else {
+                controls.style.display = 'none';
+            }
+        }
+
+        function renderChips() {
+            const list = document.getElementById('groups-list');
+            list.innerHTML = '';
+            Array.from(availableGroups).sort().forEach(group => {
+                const chip = document.createElement('div');
+                chip.className = 'group-chip' + (selectedGroups.has(group) ? ' active' : '');
+                chip.textContent = group;
+                chip.onclick = () => {
+                    if (selectedGroups.has(group)) selectedGroups.delete(group);
+                    else selectedGroups.add(group);
+                    renderChips();
+                    saveAndApply();
+                };
+                list.appendChild(chip);
+            });
+        }
+
+        function addCustomGroup() {
+            const input = document.getElementById('custom-group');
+            const val = input.value.trim();
+            if (!val) return;
+            availableGroups.add(val);
+            selectedGroups.add(val);
+            input.value = '';
+            renderChips();
+            saveAndApply();
+        }
+
+        function saveAndApply() {
+            const hideOthers = document.getElementById('hide-others').checked;
+            const groupsArr = Array.from(selectedGroups);
+
+            localStorage.setItem(getStorageKey(currentId), JSON.stringify({
+                groups: groupsArr,
+                hideOthers
+            }));
+
+            const cells = document.querySelectorAll('#content table td');
+            cells.forEach(cell => {
+                const text = cell.innerText;
+                if (!text.trim() || /^\d{1,2}:\d{2}/.test(text.trim())) return;
+
+                if (groupsArr.length === 0) {
+                    cell.style.opacity = '1';
+                    cell.style.backgroundColor = '';
+                    cell.style.outline = '';
+                    return;
+                }
+
+                const hasSelected = groupsArr.some(g => text.includes(g));
+                const hasAnyGroup = groupRegex.test(text);
+
+                if (hasSelected) {
+                    cell.style.opacity = '1';
+                    cell.style.backgroundColor = '#dcfce7';
+                    cell.style.outline = '2px solid #16a34a';
+                } else if (hasAnyGroup) {
+                    cell.style.backgroundColor = '';
+                    cell.style.outline = '';
+                    cell.style.opacity = hideOthers ? '0.15' : '1';
+                }
+            });
+        }
+
+        function copyShareLink() {
+            const params = new URLSearchParams();
+            params.set('id', currentId);
+            if (selectedGroups.size > 0) {
+                params.set('g', Array.from(selectedGroups).join(','));
+            }
+            const shareUrl = window.location.origin + window.location.pathname + '?' + params.toString();
+            navigator.clipboard.writeText(shareUrl).then(() => {
+                alert('Skopiowano link! Wyślij go znajomym:\n' + shareUrl);
+            });
+        }
+
+        // Start aplikacji: sprawdź link z parametrami, a jeśli brak – otwórz ostatnio oglądany plan
+        const urlParams = new URLSearchParams(window.location.search);
+        const startId = urlParams.get('id') || localStorage.getItem('wieik_last_id') || 'start:plany';
+        const urlGroups = urlParams.get('g') ? urlParams.get('g').split(',').filter(Boolean) : null;
+        loadPlan(startId, urlGroups);
+    </script>
+</body>
+
+</html>
